@@ -1,0 +1,78 @@
+{
+	"$schema": "https://schemas.elgato.com/streamdeck/plugins/manifest.json",
+	"UUID": "space.7hills.deck",
+	"Name": "7Hills Deck",
+	"Version": "0.1.0.0",
+	"Author": "7Hills Industries",
+	"Description": "Live Star Citizen ship and body status on your keys, and ship switches that always match the game. Reads the game's own telemetry (set up with 7Hills Link). Ship actions need Star Citizen 5.0.",
+	"URL": "https://www.7hills.space",
+	"Category": "7Hills Deck",
+	"CategoryIcon": "imgs/plugin/category-icon",
+	"Icon": "imgs/plugin/marketplace",
+	"CodePath": "bin/plugin.js",
+	"PropertyInspectorPath": "ui/key.html",
+	"SDKVersion": 2,
+	"Software": {
+		"MinimumVersion": "7.1"
+	},
+	"OS": [
+		{
+			"Platform": "windows",
+			"MinimumVersion": "10"
+		}
+	],
+	"Nodejs": {
+		"Version": "24",
+		"Debug": "enabled"
+	},
+	"Actions": [
+		{
+			"Name": "Status",
+			"UUID": "space.7hills.deck.status",
+			"Icon": "imgs/actions/status",
+			"Tooltip": "Shows one live value: ship, NAV/SCM, shields, hull, systems, guns, fuel, body…",
+			"Controllers": [
+				"Keypad"
+			],
+			"SupportedInMultiActions": false,
+			"States": [
+				{
+					"Image": "imgs/actions/key",
+					"ShowTitle": false
+				}
+			]
+		},
+		{
+			"Name": "Ship switch",
+			"UUID": "space.7hills.deck.switch",
+			"Icon": "imgs/actions/switch",
+			"Tooltip": "On/off that shows the game's real state; a press sets the opposite (gear, NAV/SCM, power, shields, doors…).",
+			"Controllers": [
+				"Keypad"
+			],
+			"SupportedInMultiActions": false,
+			"States": [
+				{
+					"Image": "imgs/actions/key",
+					"ShowTitle": false
+				}
+			]
+		},
+		{
+			"Name": "Game action",
+			"UUID": "space.7hills.deck.action",
+			"Icon": "imgs/actions/action",
+			"Tooltip": "One game action: quantum, ATC, ping, modes, mobiGlas, eject (hold)…",
+			"Controllers": [
+				"Keypad"
+			],
+			"SupportedInMultiActions": true,
+			"States": [
+				{
+					"Image": "imgs/actions/key",
+					"ShowTitle": false
+				}
+			]
+		}
+	]
+}

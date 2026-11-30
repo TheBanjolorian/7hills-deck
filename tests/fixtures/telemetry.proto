@@ -1,0 +1,71 @@
+// Test copy of the game's telemetry schema, written from the PTU 5.0.202 descriptors
+// (project doc claude/telemetri-schema-2026-11-24.md). The plugin itself never uses this
+// file: it reads the real schema out of StarCitizen.exe. Enum value names here are our
+// guesses; the plugin matches enum names by their ending, so it works with either.
+syntax = "proto3";
+package sc.game.telemetry.v1;
+
+enum VehicleComponentDeploymentState { DEPLOYMENT_UNSPECIFIED = 0; RETRACTED = 1; DEPLOYING = 2; DEPLOYED = 3; RETRACTING = 4; }
+enum VehicleType { VEHICLE_TYPE_UNSPECIFIED = 0; SPACESHIP = 1; GROUND = 2; GRAVLEV = 3; BOAT = 4; }
+enum VehicleMasterMode { VEHICLE_MASTER_MODE_UNSPECIFIED = 0; VEHICLE_MASTER_MODE_NAVIGATION = 1; VEHICLE_MASTER_MODE_SCM = 2; VEHICLE_MASTER_MODE_STEALTH = 3; }
+enum ActorLocomotionState { LOCOMOTION_UNSPECIFIED = 0; ON_FOOT = 1; EVA = 2; SEATED = 3; }
+enum ActorCrewRole { CREW_ROLE_UNSPECIFIED = 0; PILOT = 1; GUNNER = 2; CREW = 3; }
+enum DoorOpenState { DOOR_OPEN_UNSPECIFIED = 0; OPENED = 1; CLOSED = 2; }
+enum DoorLockState { DOOR_LOCK_UNSPECIFIED = 0; UNLOCKED = 1; LOCKED = 2; }
+enum AnnunciatorState { ANNUNCIATOR_STATE_NOMINAL = 0; ANNUNCIATOR_STATE_OFF = 1; ANNUNCIATOR_STATE_MINOR_FLASHING = 2; ANNUNCIATOR_STATE_MINOR_ON = 3; ANNUNCIATOR_STATE_MAJOR_FLASHING = 4; ANNUNCIATOR_STATE_MAJOR_ON = 5; }
+enum CountermeasureType { COUNTERMEASURE_UNSPECIFIED = 0; DECOY = 1; NOISE = 2; }
+enum GameEventType { GAME_EVENT_UNSPECIFIED = 0; ACTOR_SPAWN = 1; ACTOR_DEAD = 2; ACTOR_ENTER_SEAT = 3; ACTOR_LEAVE_SEAT = 4; ACTOR_RESPAWN = 5; ACTOR_DOWNED = 6; }
+enum TriggerGameActionStatus { TRIGGER_UNSPECIFIED = 0; OK = 1; UNKNOWN_ACTION = 2; MAP_INACTIVE = 3; RATE_LIMITED = 4; FAILED = 5; HOLD_NOT_ALLOWED = 6; FILTERED = 7; }
+
+message Availability { bool enabled = 1; bool active = 2; }
+message Gauge { float current = 1; float max = 2; }
+message VehicleDoorState { DoorOpenState open_state = 1; DoorLockState lock_state = 2; }
+message VehicleFlightSettings {
+  Availability ifcs_coupled = 1; Availability ifcs_esp = 2; Availability ifcs_gravity_compensation = 3; Availability ifcs_g_safe = 4;
+  Availability ifcs_cruise_mode = 5; bool ifcs_spacebreak_enables_boost = 6; Availability ifcs_speed_limiter = 7;
+  Availability ifcs_proximity_assist = 8; Availability ifcs_proximity_assist_landing = 9; Availability ifcs_stability = 10; Availability ifcs_core = 11;
+  bool advanced_hud_enabled_scm = 12; bool advanced_hud_enabled_nav = 13; bool advanced_hud_labels = 14; bool course_prediction = 15;
+  Availability ifcs_wind_compensation = 16; bool ifcs_g_safe_disabled_by_boost = 17; Availability ifcs_command_behaviour = 18; bool flight_light_amplification = 19;
+}
+message VehicleFlightState { bool is_landed = 1; VehicleComponentDeploymentState gear = 2; VehicleComponentDeploymentState vtol = 3; VehicleComponentDeploymentState transformation = 4; }
+message VehicleThrusterBoost { bool engaged = 1; float output = 2; float reserves = 3; bool critical = 4; }
+message VehicleFlightInstruments {
+  float speed = 1; float hydrogen_fuel = 2; float quantum_fuel = 3; Gauge g_meter = 4; VehicleThrusterBoost boost = 5;
+  float altitude = 6; float radar_altitude = 7; float vertical_speed_indicator = 8; float atmospheric_density = 9; float heading = 10;
+}
+message VehicleFlight { VehicleFlightState state = 1; VehicleFlightSettings settings = 2; VehicleFlightInstruments instruments = 3; }
+message VehiclePowerState { bool powerplants = 1; bool engines = 2; bool weapons = 3; bool coolers = 4; bool life_support = 5; bool gravity_generators = 6; bool sensors = 7; bool shield_generators = 8; bool shield_emitters = 9; }
+message VehicleAnnunciator { AnnunciatorState pwr = 1; AnnunciatorState wpn = 2; AnnunciatorState thr = 3; AnnunciatorState shld = 4; AnnunciatorState cool = 5; AnnunciatorState qdrv = 6; AnnunciatorState radr = 7; AnnunciatorState prox = 8; AnnunciatorState hit = 9; AnnunciatorState misl = 10; }
+message VehicleShields { float level = 1; repeated float faces = 2; }
+message VehicleMasterModeState { VehicleMasterMode mode = 1; bool spooled = 2; }
+message VehicleState {
+  string name = 1; string class_name = 2; string manufacturer = 3; VehicleType type = 4; bool lights_enabled = 5;
+  VehicleDoorState doors = 6; VehicleAnnunciator annunciators = 7; VehicleFlight flight = 8; VehiclePowerState power = 9;
+  VehicleShields shields = 10; float health = 11; VehicleMasterModeState master_mode = 12;
+}
+message VehicleFrame { VehicleState state = 2; }
+message WeaponsSettings { bool fallback_convergence_distance = 1; bool magnified_ui = 2; bool precision_lines = 3; bool staggered_fire = 4; bool use_lag_pips = 5; bool use_single_pips = 6; bool use_fading_pips = 7; bool gimbals_locked = 8; }
+message WeaponState { string name = 1; bool is_powered = 2; bool ready_to_fire = 3; bool contained_in_preset = 4; }
+message Countermeasures { CountermeasureType type = 1; uint32 amount = 2; }
+message WeaponsFrame { WeaponsSettings settings = 1; uint32 preset_index = 2; string preset_name = 3; repeated WeaponState weapons = 4; repeated Countermeasures countermeasures = 5; }
+message GameEvent { GameEventType type = 1; }
+message EventsFrame { repeated GameEvent events = 1; }
+message ActorVitals { Gauge health = 1; Gauge oxygen = 2; Gauge hunger = 3; Gauge thirst = 4; Gauge body_temperature = 5; float heart_rate = 7; float gravity = 8; float pressure = 9; int32 intoxication_level = 10; }
+message ActorEnvironment { float external_temperature = 1; float ambient_radiation_rate = 2; bool breathable_atmosphere = 3; }
+message ActorState { ActorLocomotionState locomotion = 1; ActorCrewRole crew_role = 2; string seat_name = 3; int64 uec_balance = 4; }
+message ActorFrame { ActorVitals vitals = 1; ActorState state = 2; ActorEnvironment environment = 3; }
+message TurretFrame { bool light_amplification = 1; }
+
+message TelemetryStreamRequest {}
+message TelemetryStreamResponse { VehicleFrame vehicle = 3; WeaponsFrame weapons = 4; EventsFrame events = 5; ActorFrame actor = 6; TurretFrame turret = 8; }
+message TriggerGameActionRequest { string action_name = 1; uint32 hold_ms = 2; }
+message TriggerGameActionResponse { TriggerGameActionStatus status = 1; string message = 2; }
+message ListTriggerableActionsRequest {}
+message TriggerableAction { string action_name = 1; string category = 2; bool holdable = 3; }
+message ListTriggerableActionsResponse { repeated TriggerableAction actions = 1; }
+
+service GameTelemetryService {
+  rpc TelemetryStream(TelemetryStreamRequest) returns (stream TelemetryStreamResponse);
+  rpc TriggerGameAction(TriggerGameActionRequest) returns (TriggerGameActionResponse);
+  rpc ListTriggerableActions(ListTriggerableActionsRequest) returns (ListTriggerableActionsResponse);
+}
