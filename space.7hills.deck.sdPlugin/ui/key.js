@@ -1,25 +1,48 @@
 // Property inspector for all three key types. Talks to Stream Deck over its WebSocket
 // (connectElgatoStreamDeckSocket), no UI library needed.
+//
+// A choice is sent two ways: setSettings (Stream Deck stores it and tells the plugin) and
+// sendToPlugin (the plugin stores it itself). Either one is enough for the key to change.
 (function () {
-	const kindOf = (uuid) => (uuid.endsWith(".switch") ? "switch" : uuid.endsWith(".action") ? "action" : "status");
-	let socket, context, uuid, settings = {}, list = [];
+	const kindOf = (uuid) => (uuid && uuid.endsWith(".switch") ? "switch" : uuid && uuid.endsWith(".action") ? "action" : "status");
+	let socket, piUuid, context, uuid, settings = {}, list = [];
 
 	const sel = document.getElementById("item");
 	const custom = document.getElementById("custom");
 	const customRow = document.getElementById("customRow");
 	const hint = document.getElementById("hint");
+	const saved = document.getElementById("saved");
+
+	const parse = (v) => {
+		if (v && typeof v === "object") return v;
+		try {
+			return JSON.parse(v || "{}");
+		} catch (e) {
+			return {};
+		}
+	};
+
+	function send(msg) {
+		if (socket && socket.readyState === 1) socket.send(JSON.stringify(msg));
+	}
 
 	function save() {
-		settings.item = sel.value;
-		settings.custom = custom.value.trim();
-		if (socket && socket.readyState === 1) socket.send(JSON.stringify({ event: "setSettings", context, action: uuid, payload: settings }));
+		settings = Object.assign({}, settings, { item: sel.value, custom: custom.value.trim() });
+		send({ event: "setSettings", context: context, action: uuid, payload: settings });
+		send({ event: "sendToPlugin", context: context, action: uuid, payload: { setSettings: settings } });
 		show();
+	}
+
+	function labelOf(id) {
+		const it = list.find((x) => x.id === id);
+		return it ? it.label : id;
 	}
 
 	function show() {
 		const it = list.find((x) => x.id === sel.value);
 		hint.textContent = (it && it.hint) || "";
 		customRow.classList.toggle("hidden", sel.value !== "custom");
+		saved.textContent = settings.item ? "Saved: " + labelOf(settings.item) : "Nothing saved yet";
 	}
 
 	function fill(kind) {
@@ -27,14 +50,14 @@
 		sel.innerHTML = "";
 		const groups = {};
 		for (const it of list) (groups[it.group] = groups[it.group] || []).push(it);
-		if (kind !== "status") sel.appendChild(new Option("— pick —", ""));
+		sel.appendChild(new Option("— pick —", ""));
 		for (const g of Object.keys(groups)) {
 			const og = document.createElement("optgroup");
 			og.label = g;
 			for (const it of groups[g]) og.appendChild(new Option(it.label, it.id));
 			sel.appendChild(og);
 		}
-		sel.value = settings.item || (kind === "status" ? "ship" : "");
+		sel.value = settings.item || "";
 		custom.value = settings.custom || "";
 		show();
 	}
@@ -42,16 +65,20 @@
 	sel.addEventListener("change", save);
 	custom.addEventListener("change", save);
 
-	window.connectElgatoStreamDeckSocket = (port, piUuid, registerEvent, info, actionInfo) => {
-		const a = JSON.parse(actionInfo);
-		context = a.context || piUuid;
+	window.connectElgatoStreamDeckSocket = (port, inUuid, registerEvent, info, actionInfo) => {
+		const a = parse(actionInfo);
+		piUuid = inUuid;
+		context = a.context || inUuid;
 		uuid = a.action;
 		settings = (a.payload && a.payload.settings) || {};
 		fill(kindOf(uuid));
 		socket = new WebSocket("ws://127.0.0.1:" + port);
-		socket.onopen = () => socket.send(JSON.stringify({ event: registerEvent, uuid: piUuid }));
+		socket.onopen = () => {
+			send({ event: registerEvent, uuid: piUuid });
+			send({ event: "getSettings", context: context });
+		};
 		socket.onmessage = (m) => {
-			const msg = JSON.parse(m.data);
+			const msg = parse(m.data);
 			if (msg.event === "didReceiveSettings" && msg.payload && msg.payload.settings) {
 				settings = msg.payload.settings;
 				fill(kindOf(uuid));

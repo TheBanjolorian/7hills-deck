@@ -12,7 +12,7 @@ import os from "node:os";
 import path from "node:path";
 
 export const API = 1;
-export const USER_AGENT = "7HillsDeck/0.2.0";
+export const USER_AGENT = "7HillsDeck/0.2.1";
 
 export type LinkStatus = {
 	version?: string;

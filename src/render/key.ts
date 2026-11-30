@@ -36,6 +36,15 @@ function fit(text: string, max: number, base: number, em = 0.62): number {
 	return Math.max(14, Math.min(base, Math.floor(max / Math.max(w, 1))));
 }
 
+/** Long values with a space ("SABRE FIREBIRD") go on two lines so they stay readable. */
+export function wrap(text: string): string[] {
+	if (text.length <= 9 || !text.includes(" ")) return [text];
+	const mid = text.length / 2;
+	let best = -1;
+	for (let i = 0; i < text.length; i++) if (text[i] === " " && (best < 0 || Math.abs(i - mid) < Math.abs(best - mid))) best = i;
+	return [text.slice(0, best), text.slice(best + 1)];
+}
+
 function toneFor(v: number | null): Tone {
 	if (v == null) return "off";
 	return v < 0.25 ? "alarm" : v < 0.5 ? "warn" : "on";
@@ -61,8 +70,16 @@ export function renderKey(v: KeyView, phase = 0): string {
 		});
 		parts.push(`<text x="72" y="134" text-anchor="middle" font-family="Consolas, monospace" font-size="16" font-weight="700" fill="${fg}">${esc(v.value)}</text>`);
 	} else {
-		const size = fit(v.value, 118, v.value.length <= 4 ? 40 : 30);
-		parts.push(`<text x="14" y="${v.sub ? 86 : 92}" font-family="Consolas, monospace" font-size="${size}" font-weight="700" fill="${fg}">${esc(v.value)}</text>`);
+		const lines = wrap(v.value);
+		if (lines.length === 2) {
+			const size = Math.min(fit(lines[0], 118, 24), fit(lines[1], 118, 24));
+			const y2 = v.sub ? 88 : 94;
+			parts.push(`<text x="14" y="${y2 - size - 2}" font-family="Consolas, monospace" font-size="${size}" font-weight="700" fill="${fg}">${esc(lines[0])}</text>`);
+			parts.push(`<text x="14" y="${y2}" font-family="Consolas, monospace" font-size="${size}" font-weight="700" fill="${fg}">${esc(lines[1])}</text>`);
+		} else {
+			const size = fit(v.value, 118, v.value.length <= 4 ? 40 : 30);
+			parts.push(`<text x="14" y="${v.sub ? 86 : 92}" font-family="Consolas, monospace" font-size="${size}" font-weight="700" fill="${fg}">${esc(v.value)}</text>`);
+		}
 		if (v.sub) parts.push(`<text x="14" y="110" font-family="Segoe UI, Arial, sans-serif" font-size="${fit(v.sub, 118, 14, 0.58)}" fill="#8B9BAD">${esc(v.sub)}</text>`);
 	}
 	if (v.segs && v.segs.max > 0) {
