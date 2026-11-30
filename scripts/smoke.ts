@@ -28,7 +28,7 @@ const game = await fakeGame(() => "OK", () => {
 });
 const exe = fakeExe();
 const linkDir = fs.mkdtempSync(path.join(os.tmpdir(), "deck-linkdir-"));
-const stub = spawn("python3", ["/home/claude/smoke2/link_stub.py", linkDir, "9"], { stdio: ["ignore", "pipe", "inherit"] });
+const stub = spawn("python3", [path.resolve("scripts/link_stub.py"), linkDir, "9"], { stdio: ["ignore", "pipe", "inherit"] });
 let stubOut = "";
 stub.stdout.on("data", (d) => (stubOut += d));
 while (!fs.existsSync(path.join(linkDir, "deck.json"))) await new Promise((r) => setTimeout(r, 50));
