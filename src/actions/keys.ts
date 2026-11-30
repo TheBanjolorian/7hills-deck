@@ -54,7 +54,8 @@ abstract class DeckKey extends SingletonAction<KeySettings> {
 		if (ev.action.isKey()) this.apply(ev.action, ev.payload.settings ?? {}, "settings");
 	}
 	override async onSendToPlugin(ev: SendToPluginEvent<JsonValue, KeySettings>): Promise<void> {
-		const p = ev.payload as { setSettings?: KeySettings } | null;
+		const p = ev.payload as { setSettings?: KeySettings; hello?: string } | null;
+		if (p && typeof p === "object" && p.hello) streamDeck.logger.info(`${this.kind} ${ev.action.id.slice(0, 8)} inspector connected: ${p.hello}`);
 		if (!p || typeof p !== "object" || !p.setSettings || !ev.action.isKey()) return;
 		this.apply(ev.action, p.setSettings, "inspector");
 		await ev.action.setSettings(p.setSettings).catch(() => undefined);

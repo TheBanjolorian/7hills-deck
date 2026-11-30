@@ -10,11 +10,14 @@ function open() {
 	const dom = new JSDOM(html, { runScripts: "outside-only" });
 	const sent: Record<string, unknown>[] = [];
 	class FakeSocket {
-		readyState = 1;
+		readyState = 0;
 		onopen?: () => void;
 		onmessage?: (m: { data: string }) => void;
 		constructor() {
-			setTimeout(() => this.onopen?.(), 0);
+			setTimeout(() => {
+				this.readyState = 1;
+				this.onopen?.();
+			}, 0);
 		}
 		send(s: string) {
 			sent.push(JSON.parse(s));
@@ -39,8 +42,20 @@ for (const asString of [true, false]) {
 		const set = sent.find((m) => m.event === "setSettings") as { context: string; payload: { item: string } };
 		assert.equal(set.context, "CTX1");
 		assert.equal(set.payload.item, "system.cool");
-		const direct = sent.find((m) => m.event === "sendToPlugin") as { payload: { setSettings: { item: string } } };
+		const direct = sent.find((m) => m.event === "sendToPlugin" && (m.payload as { setSettings?: unknown }).setSettings) as { payload: { setSettings: { item: string } } };
 		assert.equal(direct.payload.setSettings.item, "system.cool");
 		assert.equal(dom.window.document.getElementById("saved")!.textContent, "Saved: COOLERS");
 	});
 }
+
+test("inspector says so when the choice could not be sent", async () => {
+	const { dom } = open();
+	const info = { action: "space.7hills.deck.action", context: "CTX2", payload: { settings: {} } };
+	(dom.window as unknown as { connectElgatoStreamDeckSocket: Function }).connectElgatoStreamDeckSocket("1", "PI2", "registerPropertyInspector", "{}", JSON.stringify(info));
+	const sel = dom.window.document.getElementById("item") as HTMLSelectElement;
+	// Before the socket opens nothing can be sent.
+	(dom.window as unknown as { __sock?: unknown }).__sock = undefined;
+	sel.value = sel.options[2].value;
+	sel.dispatchEvent(new dom.window.Event("change"));
+	assert.match(dom.window.document.getElementById("saved")!.textContent!, /NOT sent/);
+});

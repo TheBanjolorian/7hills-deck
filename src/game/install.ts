@@ -21,16 +21,66 @@ export function installFromExe(exe: string): GameInstall {
 	return { exe, folder, channel: path.basename(folder).toUpperCase(), userCfg: path.join(folder, "user.cfg") };
 }
 
+/** Last detection result, for the log: "path", "no_path" (running but path hidden), "none", or an error. */
+export let lastDetect = "";
+
+const CHANNELS = ["LIVE", "PTU", "EPTU", "TECH-PREVIEW", "HOTFIX"];
+const ROOTS = ["Program Files\\Roberts Space Industries\\StarCitizen", "Roberts Space Industries\\StarCitizen", "Games\\Roberts Space Industries\\StarCitizen"];
+
+/**
+ * StarCitizen.exe candidates when the game runs but Windows hides its path (the game runs
+ * with higher rights than Stream Deck): the paths picked in 7Hills Link first, then the usual
+ * install folders on every drive. Newest exe first, so the channel just started wins.
+ */
+export function knownGameExes(linkGameJson?: string, preferChannel?: string | null): string[] {
+	const out: string[] = [];
+	const add = (p: string) => {
+		if (p && !out.includes(p) && fs.existsSync(p)) out.push(p);
+	};
+	if (linkGameJson) {
+		try {
+			const paths = (JSON.parse(fs.readFileSync(linkGameJson, "utf8")).paths ?? {}) as Record<string, string>;
+			for (const v of Object.values(paths)) add(String(v));
+		} catch {
+			/* no picks */
+		}
+	}
+	for (const d of "CDEFGHIJ") for (const r of ROOTS) for (const ch of CHANNELS) add(`${d}:\\${r}\\${ch}\\Bin64\\StarCitizen.exe`);
+	const mtime = (p: string) => {
+		try {
+			return fs.statSync(p).mtimeMs;
+		} catch {
+			return 0;
+		}
+	};
+	const pref = (p: string) => (preferChannel && installFromExe(p).channel === preferChannel.toUpperCase() ? 1 : 0);
+	return out.sort((a, b) => pref(b) - pref(a) || mtime(b) - mtime(a));
+}
+
 /** Path of the running StarCitizen.exe, or null. Windows only. */
-export function runningGameExe(): Promise<string | null> {
+export function runningGameExe(fallback: () => string[] = () => []): Promise<string | null> {
 	const forced = process.env.SEVENHILLS_SC_EXE; // testing, or a game the process lookup misses
 	if (forced && fs.existsSync(forced)) return Promise.resolve(forced);
 	if (process.platform !== "win32") return Promise.resolve(null);
-	const cmd = "(Get-Process -Name StarCitizen -ErrorAction SilentlyContinue | Select-Object -First 1).Path";
+	const cmd = "$p = Get-Process -Name StarCitizen -ErrorAction SilentlyContinue | Select-Object -First 1; if ($p) { if ($p.Path) { 'PATH|' + $p.Path } else { 'RUNNING' } }";
 	return new Promise((resolve) => {
 		execFile("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", cmd], { windowsHide: true, timeout: 8000 }, (err, out) => {
-			const p = String(out ?? "").trim();
-			resolve(!err && p.toLowerCase().endsWith("starcitizen.exe") ? p : null);
+			const text = String(out ?? "").trim();
+			if (err && !text) {
+				lastDetect = `error: ${err.message.split("\n")[0]}`;
+				return resolve(null);
+			}
+			if (text.startsWith("PATH|") && text.toLowerCase().endsWith("starcitizen.exe")) {
+				lastDetect = "path";
+				return resolve(text.slice(5));
+			}
+			if (text === "RUNNING") {
+				const guess = fallback()[0] ?? null;
+				lastDetect = guess ? "no_path" : "no_path_unknown_folder";
+				return resolve(guess);
+			}
+			lastDetect = "none";
+			resolve(null);
 		});
 	});
 }

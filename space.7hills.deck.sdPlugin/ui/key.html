@@ -9,6 +9,9 @@
 		select, input { width: 100%; box-sizing: border-box; padding: 6px 8px; background: #3d3d3d; color: #e6e6e6; border: 1px solid #4d4d4d; border-radius: 4px; font: inherit; }
 		.hint { margin-top: 6px; color: #8a8a8a; font-size: 12px; line-height: 1.4; }
 		.hidden { display: none; }
+		.conn { margin-top: 4px; font-size: 11px; }
+		.conn.ok { color: #6a8a7a; }
+		.conn.bad { color: #e07a7a; }
 		.saved { margin-top: 8px; color: #6fcf97; font-size: 12px; }
 		.foot { margin-top: 14px; color: #7a7a7a; font-size: 11px; line-height: 1.4; }
 	</style>
@@ -23,6 +26,7 @@
 	</div>
 	<div id="hint" class="hint"></div>
 	<div id="saved" class="saved"></div>
+	<div id="conn" class="conn"></div>
 	<div class="foot">7Hills Deck reads Star Citizen's own telemetry. Set the game up with 7Hills Link once. Pressing keys works in 5.0 and later.</div>
 	<script src="key.js"></script>
 </body>

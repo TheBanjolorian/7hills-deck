@@ -12,6 +12,11 @@
 	const customRow = document.getElementById("customRow");
 	const hint = document.getElementById("hint");
 	const saved = document.getElementById("saved");
+	const conn = document.getElementById("conn");
+	const setConn = (text, ok) => {
+		conn.textContent = text;
+		conn.className = ok ? "conn ok" : "conn bad";
+	};
 
 	const parse = (v) => {
 		if (v && typeof v === "object") return v;
@@ -22,14 +27,20 @@
 		}
 	};
 
+	let lastSendFailed = false;
 	function send(msg) {
-		if (socket && socket.readyState === 1) socket.send(JSON.stringify(msg));
+		if (socket && socket.readyState === 1) {
+			socket.send(JSON.stringify(msg));
+			return true;
+		}
+		return false;
 	}
 
 	function save() {
 		settings = Object.assign({}, settings, { item: sel.value, custom: custom.value.trim() });
-		send({ event: "setSettings", context: context, action: uuid, payload: settings });
-		send({ event: "sendToPlugin", context: context, action: uuid, payload: { setSettings: settings } });
+		const a = send({ event: "setSettings", context: context, action: uuid, payload: settings });
+		const b = send({ event: "sendToPlugin", context: context, action: uuid, payload: { setSettings: settings } });
+		lastSendFailed = !a && !b;
 		show();
 	}
 
@@ -42,7 +53,7 @@
 		const it = list.find((x) => x.id === sel.value);
 		hint.textContent = (it && it.hint) || "";
 		customRow.classList.toggle("hidden", sel.value !== "custom");
-		saved.textContent = settings.item ? "Saved: " + labelOf(settings.item) : "Nothing saved yet";
+		saved.textContent = lastSendFailed ? "NOT sent: no connection to Stream Deck" : settings.item ? "Saved: " + labelOf(settings.item) : "Nothing saved yet";
 	}
 
 	function fill(kind) {
@@ -72,11 +83,21 @@
 		uuid = a.action;
 		settings = (a.payload && a.payload.settings) || {};
 		fill(kindOf(uuid));
-		socket = new WebSocket("ws://127.0.0.1:" + port);
+		setConn("Connecting to Stream Deck…", false);
+		try {
+			socket = new WebSocket("ws://127.0.0.1:" + port);
+		} catch (e) {
+			setConn("Can't connect to Stream Deck: " + e, false);
+			return;
+		}
 		socket.onopen = () => {
 			send({ event: registerEvent, uuid: piUuid });
 			send({ event: "getSettings", context: context });
+			send({ event: "sendToPlugin", context: context, action: uuid, payload: { hello: "pi=" + String(piUuid).slice(0, 8) + " ctx=" + String(context).slice(0, 8) } });
+			setConn("Connected to Stream Deck", true);
 		};
+		socket.onerror = () => setConn("Connection to Stream Deck failed", false);
+		socket.onclose = (e) => setConn("Stream Deck closed the connection (" + e.code + ")", false);
 		socket.onmessage = (m) => {
 			const msg = parse(m.data);
 			if (msg.event === "didReceiveSettings" && msg.payload && msg.payload.settings) {

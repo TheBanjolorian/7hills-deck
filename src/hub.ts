@@ -6,10 +6,12 @@
  * 7hills.space. Ship actions go straight to the game (game/client.ts, actions only):
  * 7Hills Link never sends actions.
  */
+import path from "node:path";
 import type { KeyAction } from "@elgato/streamdeck";
 import type { JsonObject } from "@elgato/utils";
 import { GameLink, type ActionResult } from "./game/client.js";
-import { LinkFeed } from "./link/feed.js";
+import { knownGameExes, runningGameExe } from "./game/install.js";
+import { LinkFeed, linkDir } from "./link/feed.js";
 import { renderKey, svgDataUrl, type KeyView } from "./render/key.js";
 import { Tracker, type GameState } from "./state/model.js";
 
@@ -36,7 +38,11 @@ export const RESULT_TEXT: Partial<Record<ActionResult, [string, string]>> = {
 export class Hub {
 	readonly feed = new LinkFeed();
 	/** Actions only: frames come from 7Hills Link. */
-	readonly game = new GameLink(undefined, undefined, false);
+	readonly game = new GameLink(
+		() => runningGameExe(() => knownGameExes(path.join(linkDir(), "game.json"), this.feed.status.channel ?? null)),
+		undefined,
+		false,
+	);
 	readonly tracker = new Tracker();
 	state: GameState = Tracker.empty(null);
 
