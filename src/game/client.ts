@@ -8,13 +8,14 @@ import { EventEmitter } from "node:events";
 import grpc from "@grpc/grpc-js";
 import type protobuf from "protobufjs";
 import { loadSchema, rootFromSet, SERVICE } from "./descriptor.js";
-import { ensureActionsEnabled, installFromExe, portsFor, runningGameExe, type ActionsSetup, type GameInstall } from "./install.js";
+import { installFromExe, portsFor, runningGameExe, type GameInstall } from "./install.js";
 
 export type Frame = Record<string, any>;
 export type ActionResult = "OK" | "UNKNOWN_ACTION" | "MAP_INACTIVE" | "RATE_LIMITED" | "FAILED" | "HOLD_NOT_ALLOWED" | "FILTERED" | "NOT_IN_GAME" | "NOT_SUPPORTED" | "RESTART_GAME" | "CFG_DENIED" | "ERROR";
 
 export type LinkStatus = {
-	game: "not_running" | "connecting" | "streaming" | "error";
+	/** streaming: telemetry frames come in; ready: actions only (frames come from 7Hills Link). */
+	game: "not_running" | "connecting" | "streaming" | "ready" | "error";
 	channel?: string;
 	port?: number;
 	actions: "unknown" | "available" | "not_supported";
@@ -69,12 +70,15 @@ export class GameLink extends EventEmitter {
 	private timer: NodeJS.Timeout | null = null;
 	private queue: Promise<unknown> = Promise.resolve();
 	private stopped = false;
+	private watch: NodeJS.Timeout | null = null;
 	/** The game build has TriggerGameAction (5.0 and later). */
 	private schemaHasActions = false;
 
 	constructor(
 		private readonly findExe: () => Promise<string | null> = runningGameExe,
 		private readonly ports: (inst: GameInstall) => number[] = (i) => portsFor(i.userCfg),
+		/** false: only a connection for actions, no telemetry stream (the plugin reads frames from 7Hills Link). */
+		private readonly frames = true,
 	) {
 		super();
 	}
@@ -107,6 +111,8 @@ export class GameLink extends EventEmitter {
 	}
 
 	private drop(): void {
+		if (this.watch) clearInterval(this.watch);
+		this.watch = null;
 		this.stream?.cancel();
 		this.stream = null;
 		this.client?.close();
@@ -114,7 +120,7 @@ export class GameLink extends EventEmitter {
 	}
 
 	private async tick(): Promise<void> {
-		if (this.stopped || this.stream) return;
+		if (this.stopped || this.stream || (!this.frames && this.client)) return;
 		const exe = await this.findExe();
 		if (!exe) {
 			this.install = null;
@@ -133,9 +139,45 @@ export class GameLink extends EventEmitter {
 		this.hasHull = Boolean(root.lookupType("sc.game.telemetry.v1.VehicleState").fields.health);
 		this.setStatus({ game: "connecting", channel: this.install.channel, error: undefined, actions: this.schemaHasActions ? "unknown" : "not_supported" });
 		for (const port of this.ports(this.install)) {
-			if (await this.tryPort(root, port)) return;
+			if (this.frames ? await this.tryPort(root, port) : await this.tryActionsPort(root, port)) return;
 		}
 		this.later(4000);
+	}
+
+	/**
+	 * Actions only: keep a client to the first port the game answers on. ListTriggerableActions
+	 * tells a live server apart from a closed port; any answer but UNAVAILABLE means it is there.
+	 * Checked again every 10 s, so a closed game is noticed.
+	 */
+	private tryActionsPort(root: protobuf.Root, port: number): Promise<boolean> {
+		return new Promise((resolve) => {
+			const client = makeClient(root, `127.0.0.1:${port}`);
+			const deadline = new Date(Date.now() + 1500);
+			(client as any).ListTriggerableActions({}, { deadline }, (err: grpc.ServiceError | null, res?: Frame) => {
+				if (err && (err.code === grpc.status.UNAVAILABLE || err.code === grpc.status.DEADLINE_EXCEEDED)) {
+					client.close();
+					return resolve(false);
+				}
+				this.client = client;
+				if (!err) {
+					this.available = new Set(((res?.actions ?? []) as { action_name: string }[]).map((a) => a.action_name));
+					this.setStatus({ game: "ready", port, actions: "available" });
+				} else this.setStatus({ game: "ready", port });
+				if (this.watch) clearInterval(this.watch);
+				const watch = setInterval(() => {
+					(client as any).ListTriggerableActions({}, { deadline: new Date(Date.now() + 1500) }, (e: grpc.ServiceError | null) => {
+						if (e && (e.code === grpc.status.UNAVAILABLE || e.code === grpc.status.DEADLINE_EXCEEDED)) {
+							clearInterval(watch);
+							if (this.client === client) this.drop();
+							this.setStatus({ game: "connecting" });
+							this.later(2000);
+						}
+					});
+				}, 10000);
+				this.watch = watch;
+				resolve(true);
+			});
+		});
 	}
 
 	/** Open the stream on one port; resolves true once the first frame arrives. */
@@ -201,16 +243,12 @@ export class GameLink extends EventEmitter {
 			if (this.status.actions === "not_supported") return "NOT_SUPPORTED";
 			const res = await new Promise<ActionResult>((resolve) => {
 				this.client!.TriggerGameAction({ action_name: action, hold_ms: holdMs }, (err, r) => {
-					if (err) resolve(err.code === grpc.status.UNIMPLEMENTED ? "NOT_SUPPORTED" : "ERROR");
+					// A 5.0 build without the actions line in user.cfg: the member turns on
+					// Ship actions in 7Hills Link (Settings → Stream Deck). The plugin never writes user.cfg.
+					if (err) resolve(err.code === grpc.status.UNIMPLEMENTED ? "FILTERED" : "ERROR");
 					else resolve(statusName(r?.status) as ActionResult);
 				});
 			});
-			// A 5.0 build that refuses actions most likely lacks the switch in user.cfg: add it.
-			if (res === "FILTERED" || res === "NOT_SUPPORTED") {
-				const setup: ActionsSetup = ensureActionsEnabled(this.install.userCfg);
-				if (setup === "written") return "RESTART_GAME";
-				if (setup === "denied") return "CFG_DENIED";
-			}
 			await new Promise((r) => setTimeout(r, ACTION_GAP_MS));
 			return res;
 		};

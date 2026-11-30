@@ -1,0 +1,178 @@
+/**
+ * Reads 7Hills Link's local feed (deckfeed.py in the client).
+ *
+ * Link writes %LOCALAPPDATA%\7HillsLink\deck.json with a port and a key at every start;
+ * this reads the file, opens GET /v1/stream with the key and keeps the newest status, own
+ * telemetry frame and party view. Reconnects by itself and re-reads the file each time,
+ * so a restarted Link or a new key is picked up within a couple of seconds.
+ */
+import { EventEmitter } from "node:events";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+
+export const API = 1;
+export const USER_AGENT = "7HillsDeck/0.2.0";
+
+export type LinkStatus = {
+	version?: string;
+	channel?: string | null;
+	game?: boolean;
+	telemetry?: boolean;
+	linked?: boolean;
+	sending?: boolean;
+	ship_actions?: boolean;
+	member?: string | null;
+};
+
+export type FeedState = "no_link" | "connecting" | "connected" | "refused" | "old_link";
+
+export type PartyView = {
+	party: { id: string; name: string; share_vitals?: boolean } | null;
+	me?: string;
+	my_ship_id?: string | null;
+	players?: { user_id: string; name: string; crew_role?: string | null; seat_name?: string | null }[];
+	ships?: {
+		vehicle_id: string;
+		label: string;
+		class_name: string | null;
+		reported_by: string;
+		ship: Record<string, any> | null;
+		parked: boolean;
+		crew_seated: string[];
+		crew_aboard: string[];
+		updated_at: string;
+		stations?: { user_id: string; seat_name: string | null; crew_role: string | null; weapons: { name: string | null; powered: boolean | null; ready: boolean | null }[]; updated_at: string }[];
+	}[];
+	fetched_at?: number;
+};
+
+export function linkDir(): string {
+	if (process.env.SEVENHILLS_LINK_DIR) return process.env.SEVENHILLS_LINK_DIR;
+	const base = process.env.LOCALAPPDATA;
+	return base ? path.join(base, "7HillsLink") : path.join(os.homedir(), ".7hills-link");
+}
+
+type DeckFile = { api: number; port: number; key: string };
+
+function readDeckFile(): DeckFile | null {
+	try {
+		const d = JSON.parse(fs.readFileSync(path.join(linkDir(), "deck.json"), "utf8"));
+		return typeof d.port === "number" && typeof d.key === "string" ? d : null;
+	} catch {
+		return null;
+	}
+}
+
+/** Split an SSE byte stream into events. */
+export class SseParser {
+	private buf = "";
+	constructor(private readonly onEvent: (event: string, data: string) => void) {}
+	push(chunk: string): void {
+		this.buf += chunk.replace(/\r\n/g, "\n");
+		let i: number;
+		while ((i = this.buf.indexOf("\n\n")) >= 0) {
+			const block = this.buf.slice(0, i);
+			this.buf = this.buf.slice(i + 2);
+			let event = "message";
+			const data: string[] = [];
+			for (const line of block.split("\n")) {
+				if (line.startsWith(":")) continue;
+				if (line.startsWith("event:")) event = line.slice(6).trim();
+				else if (line.startsWith("data:")) data.push(line.slice(5).replace(/^ /, ""));
+			}
+			if (data.length) this.onEvent(event, data.join("\n"));
+		}
+	}
+}
+
+export class LinkFeed extends EventEmitter {
+	state: FeedState = "connecting";
+	status: LinkStatus = {};
+	frame: Record<string, any> | null = null;
+	frameAt = 0;
+	view: PartyView | null = null;
+	private abort: AbortController | null = null;
+	private timer: NodeJS.Timeout | null = null;
+	private stopped = false;
+
+	start(): void {
+		this.stopped = false;
+		void this.connect();
+	}
+
+	stop(): void {
+		this.stopped = true;
+		if (this.timer) clearTimeout(this.timer);
+		this.abort?.abort();
+	}
+
+	private set(state: FeedState): void {
+		if (this.state === state) return;
+		this.state = state;
+		this.emit("change");
+	}
+
+	private retry(ms: number): void {
+		if (this.stopped) return;
+		if (this.timer) clearTimeout(this.timer);
+		this.timer = setTimeout(() => void this.connect(), ms);
+	}
+
+	private async connect(): Promise<void> {
+		if (this.stopped) return;
+		const file = readDeckFile();
+		if (!file) {
+			this.clear("no_link");
+			return this.retry(2000);
+		}
+		if (file.api > API) {
+			this.clear("old_link");
+			return this.retry(10000);
+		}
+		this.abort = new AbortController();
+		try {
+			const res = await fetch(`http://127.0.0.1:${file.port}/v1/stream`, {
+				headers: { Authorization: `Bearer ${file.key}`, "User-Agent": USER_AGENT, Accept: "text/event-stream" },
+				signal: this.abort.signal,
+			});
+			if (res.status === 401) {
+				this.clear("refused");
+				return this.retry(1000); // a new key: read the file again
+			}
+			if (!res.ok || !res.body) throw new Error(`HTTP ${res.status}`);
+			this.set("connected");
+			const parser = new SseParser((ev, data) => this.onEvent(ev, data));
+			const dec = new TextDecoder();
+			for await (const chunk of res.body as unknown as AsyncIterable<Uint8Array>) parser.push(dec.decode(chunk, { stream: true }));
+		} catch {
+			/* Link closed, restarted or not there */
+		}
+		this.clear("no_link");
+		this.retry(1500);
+	}
+
+	private clear(state: FeedState): void {
+		this.frame = null;
+		this.view = null;
+		this.status = {};
+		this.set(state);
+		this.emit("change");
+	}
+
+	private onEvent(event: string, data: string): void {
+		let v: any;
+		try {
+			v = JSON.parse(data);
+		} catch {
+			return;
+		}
+		if (event === "status") this.status = v ?? {};
+		else if (event === "frame") {
+			this.frame = v;
+			this.frameAt = Date.now();
+		} else if (event === "view") this.view = v;
+		else if (event === "hello" && typeof v?.api === "number" && v.api > API) this.set("old_link");
+		this.emit("change");
+	}
+}

@@ -7,6 +7,12 @@ window.DECK_CATALOG = {
    "group": "Ship"
   },
   {
+   "id": "crew",
+   "label": "CREW",
+   "group": "Ship",
+   "hint": "Your party's crew in this ship, from 7Net through 7Hills Link (the same as the party page)."
+  },
+  {
    "id": "mode",
    "label": "MODE",
    "group": "Ship",

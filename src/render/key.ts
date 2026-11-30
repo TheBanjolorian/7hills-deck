@@ -63,7 +63,7 @@ export function renderKey(v: KeyView, phase = 0): string {
 	} else {
 		const size = fit(v.value, 118, v.value.length <= 4 ? 40 : 30);
 		parts.push(`<text x="14" y="${v.sub ? 86 : 92}" font-family="Consolas, monospace" font-size="${size}" font-weight="700" fill="${fg}">${esc(v.value)}</text>`);
-		if (v.sub) parts.push(`<text x="14" y="110" font-family="Segoe UI, Arial, sans-serif" font-size="${fit(v.sub, 118, 14)}" fill="#8B9BAD">${esc(v.sub)}</text>`);
+		if (v.sub) parts.push(`<text x="14" y="110" font-family="Segoe UI, Arial, sans-serif" font-size="${fit(v.sub, 118, 14, 0.58)}" fill="#8B9BAD">${esc(v.sub)}</text>`);
 	}
 	if (v.segs && v.segs.max > 0) {
 		const gap = v.segs.max > 6 ? 3 : 5;

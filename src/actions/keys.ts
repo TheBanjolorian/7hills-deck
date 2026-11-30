@@ -7,7 +7,7 @@ import streamDeck, {
 	type WillAppearEvent,
 	type WillDisappearEvent,
 } from "@elgato/streamdeck";
-import { ACTIONS, byId, STATUS, SWITCHES, type ActionItem } from "../catalog.js";
+import { ACTIONS, byId, linkProblem, STATUS, SWITCHES, type ActionItem } from "../catalog.js";
 import type { ActionResult } from "../game/client.js";
 import { hub, RESULT_TEXT, type KeySettings } from "../hub.js";
 import type { KeyView } from "../render/key.js";
@@ -31,7 +31,7 @@ export class StatusKey extends SingletonAction<KeySettings> {
 	private bind(ev: WillAppearEvent<KeySettings> | DidReceiveSettingsEvent<KeySettings>): void {
 		if (!ev.action.isKey()) return;
 		const item = byId(STATUS, ev.payload.settings.item) ?? byId(STATUS, "ship")!;
-		hub.show(ev.action, (s) => item.view(s));
+		hub.show(ev.action, (s) => linkProblem(s, item.label) ?? item.view(s));
 	}
 	override onWillAppear(ev: WillAppearEvent<KeySettings>): void {
 		this.bind(ev);
@@ -56,6 +56,8 @@ export class SwitchKey extends SingletonAction<KeySettings> {
 		const item = byId(SWITCHES, ev.payload.settings.item);
 		if (!item) return hub.show(ev.action, () => unset("SWITCH"));
 		hub.show(ev.action, (s) => {
+			const lp = linkProblem(s, item.label);
+			if (lp) return lp;
 			if (!s.live) return { label: item.label, value: "NO GAME", tone: "off" };
 			if (item.needsShip && !s.ship) return { label: item.label, value: "NO SHIP", tone: "off" };
 			const on = item.read(s) ?? this.sent.get(id) ?? null;
@@ -78,7 +80,7 @@ export class SwitchKey extends SingletonAction<KeySettings> {
 		const id = ev.action.id;
 		const now = item.read(hub.state) ?? this.sent.get(id) ?? false;
 		const want = !now;
-		const send = () => hub.link.trigger(want ? item.on : item.off);
+		const send = () => hub.trigger(want ? item.on : item.off);
 		const res = await send();
 		if (res === "OK") this.sent.set(id, want);
 		await report(id, item.label, res, send);
@@ -105,8 +107,10 @@ export class ActionKey extends SingletonAction<KeySettings> {
 		const item = this.item(ev.payload.settings);
 		if (!item) return hub.show(ev.action, () => unset("ACTION"));
 		hub.show(ev.action, (s) => {
-			if (!s.live) return { label: item.label, value: "NO GAME", tone: "off" };
-			if (hub.link.status.actions === "not_supported") return { label: item.label, value: "5.0 ONLY", tone: "off" };
+			// Actions go straight to the game, so these keys work without 7Hills Link.
+			const g = hub.game.status.game;
+			if (g !== "ready" && g !== "streaming") return { label: item.label, value: "NO GAME", tone: "off" };
+			if (hub.game.status.actions === "not_supported") return { label: item.label, value: "5.0 ONLY", tone: "off" };
 			const hold = item.confirmMs ? `hold ${item.confirmMs / 1000}s` : item.holdable ? "hold" : undefined;
 			return { label: item.group.toUpperCase().slice(0, 12), value: item.label, sub: hold, tone: item.group === "Emergency" ? "warn" : "on" };
 		});
@@ -131,12 +135,12 @@ export class ActionKey extends SingletonAction<KeySettings> {
 				id,
 				setTimeout(async () => {
 					this.confirm.delete(id);
-					await report(id, item.label, await hub.link.trigger(item.action));
+					await report(id, item.label, await hub.trigger(item.action));
 				}, item.confirmMs),
 			);
 			return;
 		}
-		if (!item.holdable) await report(id, item.label, await hub.link.trigger(item.action), () => hub.link.trigger(item.action));
+		if (!item.holdable) await report(id, item.label, await hub.trigger(item.action), () => hub.trigger(item.action));
 	}
 	override async onKeyUp(ev: KeyUpEvent<KeySettings>): Promise<void> {
 		const item = this.item(ev.payload.settings);
@@ -149,7 +153,7 @@ export class ActionKey extends SingletonAction<KeySettings> {
 		}
 		if (item?.holdable) {
 			const held = Math.min(5000, Date.now() - (this.downAt.get(id) ?? Date.now()));
-			await report(id, item.label, await hub.link.trigger(item.action, Math.max(100, held)));
+			await report(id, item.label, await hub.trigger(item.action, Math.max(100, held)));
 		}
 		this.downAt.delete(id);
 	}

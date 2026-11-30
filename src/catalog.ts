@@ -12,6 +12,29 @@ export type ActionItem = Item & { action: string; holdMs?: number; confirmMs?: n
 const pct = (v: number | null) => (v == null ? "–" : `${Math.round(v * 100)}%`);
 const level = (v: number | null, warn = 0.5, alarm = 0.25): Tone => (v == null ? "off" : v < alarm ? "alarm" : v < warn ? "warn" : "on");
 const noShip = (label: string): KeyView => ({ label, value: "NO SHIP", tone: "off" });
+
+/** When 7Hills Link is not there, every key says so. */
+export function linkProblem(s: GameState, label: string): KeyView | null {
+	switch (s.link) {
+		case "connected":
+			return null;
+		case "old_link":
+			return { label, value: "UPDATE", sub: "7Hills Link is newer", tone: "warn" };
+		case "refused":
+			return { label, value: "NEW KEY", sub: "reconnecting…", tone: "off" };
+		case "connecting":
+			return { label, value: "…", sub: "7Hills Link", tone: "off" };
+		default:
+			return { label, value: "START LINK", sub: "open 7Hills Link", tone: "warn" };
+	}
+}
+
+/** "via Crimson" when a crewmate's game reports the ship; "parked · 2 min" when nobody seated does. */
+const viaSub = (s: GameState): string | undefined => {
+	if (s.crew?.parked) return `parked${s.crew.ageS != null ? ` · ${Math.max(1, Math.round(s.crew.ageS / 60))} min` : ""}`;
+	return s.shipVia ? `via ${s.shipVia}` : undefined;
+};
+const parkedTone = (s: GameState, t: Tone): Tone => (s.crew?.parked ? "off" : t);
 const noData = (label: string, why = "5.0 ONLY"): KeyView => ({ label, value: "–", sub: why, tone: "off" });
 
 const SYSTEM_LABELS: Record<SystemKey, string> = { pwr: "POWER PLANT", wpn: "WEAPONS", thr: "THRUSTERS", shld: "SHIELDS", cool: "COOLERS", qdrv: "QUANTUM", radr: "RADAR" };
@@ -74,7 +97,7 @@ function gunView(i: number): StatusItem {
 			const label = (full.length <= 14 ? full : `${g.size} ${g.label.split(" ").pop()}`.trim()) || `GUN ${i + 1}`;
 			const map: Record<string, [string, Tone]> = { ready: ["READY", "ok"], off: ["OFF", "off"], inop: ["INOP", "alarm"], lost: ["LOST", "alarm"] };
 			const [value, tone] = map[g.state];
-			return { label, value, sub: g.maker, tone, flash: g.state === "inop" };
+			return { label, value, sub: g.via ? `via ${g.via}` : g.maker, tone, flash: g.state === "inop" };
 		},
 	};
 }
@@ -94,10 +117,23 @@ export const STATUS: StatusItem[] = [
 	{
 		id: "ship", label: "SHIP", group: "Ship",
 		view(s) {
+			const lp = linkProblem(s, "7HILLS DECK");
+			if (lp) return lp;
 			if (!s.live) return { label: "7HILLS DECK", value: "NO GAME", sub: "start Star Citizen", tone: "off" };
 			if (!s.ship) return { label: s.channel ?? "GAME", value: s.locomotion === "eva" ? "EVA" : "ON FOOT", sub: "no ship", tone: "off" };
 			const role = s.role ? s.role.toUpperCase() : "";
-			return { label: s.ship.maker || "SHIP", value: s.ship.display, sub: [s.master, role].filter(Boolean).join(" · "), tone: "on" };
+			const aboard = s.crew ? `${s.crew.aboard} aboard` : "";
+			return { label: s.ship.maker || "SHIP", value: s.ship.display, sub: [s.master, role, aboard].filter(Boolean).join(" · "), tone: s.crew?.parked ? "off" : "on" };
+		},
+	},
+	{
+		id: "crew", label: "CREW", group: "Ship", hint: "Your party's crew in this ship, from 7Net through 7Hills Link (the same as the party page).",
+		view(s) {
+			const lp = linkProblem(s, "CREW");
+			if (lp) return lp;
+			if (!s.pcLinked) return { label: "CREW", value: "LINK PC", sub: "in 7Hills Link", tone: "warn" };
+			if (!s.crew) return { label: "CREW", value: "SOLO", sub: "no party ship", tone: "off" };
+			return { label: "CREW", value: `${s.crew.aboard} ABOARD`, sub: s.crew.party, tone: s.crew.parked ? "off" : "on" };
 		},
 	},
 	{
@@ -114,7 +150,7 @@ export const STATUS: StatusItem[] = [
 			if (!s.ship) return noShip("SHIELDS");
 			if (s.shield == null) return noData("SHIELDS");
 			if (s.master === "NAV") return { label: "SHIELDS", value: "NAV", sub: "off in NAV", tone: "off" };
-			return { label: "SHIELDS", value: pct(s.shield), bar: s.shield, tone: level(s.shield), flash: s.shield === 0 };
+			return { label: "SHIELDS", value: pct(s.shield), bar: s.shield, sub: viaSub(s), tone: parkedTone(s, level(s.shield)), flash: !s.crew?.parked && s.shield === 0 };
 		},
 	},
 	{
@@ -141,7 +177,7 @@ export const STATUS: StatusItem[] = [
 		view(s) {
 			if (!s.ship) return noShip("HULL");
 			if (s.hull == null) return noData("HULL");
-			return { label: "HULL", value: pct(s.hull), bar: s.hull, tone: level(s.hull, 0.75, 0.25), flash: s.hull < 0.1 };
+			return { label: "HULL", value: pct(s.hull), bar: s.hull, sub: viaSub(s), tone: parkedTone(s, level(s.hull, 0.75, 0.25)), flash: !s.crew?.parked && s.hull < 0.1 };
 		},
 	},
 	{

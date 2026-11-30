@@ -1,10 +1,15 @@
 /**
- * Shared state for all keys: the game link, the derived state, and drawing keys only when
- * their picture changes.
+ * Shared state for all keys.
+ *
+ * What the keys show comes from 7Hills Link (link/feed.ts): the member's own telemetry and,
+ * in a party, the ship as 7Net shows it to the party, so a crew sees the same thing as on
+ * 7hills.space. Ship actions go straight to the game (game/client.ts, actions only):
+ * 7Hills Link never sends actions.
  */
 import type { KeyAction } from "@elgato/streamdeck";
 import type { JsonObject } from "@elgato/utils";
 import { GameLink, type ActionResult } from "./game/client.js";
+import { LinkFeed } from "./link/feed.js";
 import { renderKey, svgDataUrl, type KeyView } from "./render/key.js";
 import { Tracker, type GameState } from "./state/model.js";
 
@@ -22,14 +27,16 @@ export const RESULT_TEXT: Partial<Record<ActionResult, [string, string]>> = {
 	CFG_DENIED: ["NO ACCESS", "can't write user.cfg"],
 	MAP_INACTIVE: ["NOT HERE", "not in this seat"],
 	UNKNOWN_ACTION: ["UNKNOWN", "action not in build"],
-	FILTERED: ["BLOCKED", "game refused"],
+	FILTERED: ["ACTIONS OFF", "7Hills Link › Settings"],
 	FAILED: ["FAILED", ""],
 	HOLD_NOT_ALLOWED: ["NO HOLD", ""],
 	ERROR: ["ERROR", "see plugin log"],
 };
 
 export class Hub {
-	readonly link = new GameLink();
+	readonly feed = new LinkFeed();
+	/** Actions only: frames come from 7Hills Link. */
+	readonly game = new GameLink(undefined, undefined, false);
 	readonly tracker = new Tracker();
 	state: GameState = Tracker.empty(null);
 
@@ -40,19 +47,33 @@ export class Hub {
 	private phase = 0;
 
 	start(): void {
-		this.link.on("frame", () => this.refresh());
-		this.link.on("status", () => this.refresh());
-		this.link.start();
+		this.feed.on("change", () => this.refresh());
+		this.feed.start();
+		this.game.start();
 		setInterval(() => this.draw(), RENDER_MS);
 		setInterval(() => (this.phase += 1), FLASH_MS);
 	}
 
-	private refresh(): void {
-		this.tracker.setOptions({ hasHull: this.link.hasHull });
-		this.state = this.tracker.update(this.link.frame, Date.now(), this.link.live, this.link.install?.channel ?? null);
+	/**
+	 * Link is there and the game sends telemetry. Link sends a frame only when it changes
+	 * (standing still sends nothing), so its status says whether the game still streams.
+	 */
+	get live(): boolean {
+		return this.feed.state === "connected" && Boolean(this.feed.status.telemetry) && this.feed.frame != null;
 	}
 
-	/** Register what a visible key shows. */
+	refresh(): void {
+		const s = this.tracker.update(this.feed.frame, Date.now(), this.live, this.feed.status.channel ?? null, this.feed.view);
+		s.link = this.feed.state;
+		s.pcLinked = this.feed.state !== "connected" || Boolean(this.feed.status.linked);
+		this.state = s;
+	}
+
+	/** Send a ship action to the game. */
+	trigger(action: string, holdMs = 0): Promise<ActionResult> {
+		return this.game.trigger(action, holdMs);
+	}
+
 	show(key: Drawable, view: (s: GameState) => KeyView): void {
 		this.targets.set(key.id, key);
 		this.views.set(key.id, view);
@@ -66,13 +87,12 @@ export class Hub {
 		this.overlays.delete(id);
 	}
 
-	/** Show a message on one key for a while (press results). */
 	flashMessage(id: string, view: KeyView, ms = 2500): void {
 		this.overlays.set(id, { view, until: Date.now() + ms });
 	}
 
 	private draw(): void {
-		if (!this.link.live && this.state.live) this.refresh(); // frames stopped: go to "no game"
+		if (!this.live && this.state.live) this.refresh(); // frames stopped
 		const now = Date.now();
 		for (const [id, key] of this.targets) {
 			const ov = this.overlays.get(id);

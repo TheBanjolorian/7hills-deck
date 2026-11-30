@@ -1,4 +1,5 @@
-// End-to-end check: fake game (gRPC) + the built plugin + a pretend Stream Deck app.
+// End-to-end check: the real 7Hills Link feed (deckfeed.py, fake core and party view),
+// a fake game for actions (gRPC), the built plugin, and a pretend Stream Deck app.
 import { spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
@@ -26,10 +27,18 @@ const game = await fakeGame(() => "OK", () => {
 	};
 });
 const exe = fakeExe();
+const linkDir = fs.mkdtempSync(path.join(os.tmpdir(), "deck-linkdir-"));
+const stub = spawn("python3", ["/home/claude/smoke2/link_stub.py", linkDir, "9"], { stdio: ["ignore", "pipe", "inherit"] });
+let stubOut = "";
+stub.stdout.on("data", (d) => (stubOut += d));
+while (!fs.existsSync(path.join(linkDir, "deck.json"))) await new Promise((r) => setTimeout(r, 50));
 fs.writeFileSync(path.join(path.dirname(path.dirname(exe)), "user.cfg"), `grpc.client.server.port = ${game.port}\r\n`);
 
 const keys: [string, string, object][] = [
 	["space.7hills.deck.status", "ship", { item: "ship" }],
+	["space.7hills.deck.status", "crew", { item: "crew" }],
+	["space.7hills.deck.status", "gun2", { item: "gun.2" }],
+	["space.7hills.deck.status", "gun3", { item: "gun.3" }],
 	["space.7hills.deck.status", "mode", { item: "mode" }],
 	["space.7hills.deck.status", "cross", { item: "shield.cross" }],
 	["space.7hills.deck.status", "face2", { item: "shield.face2" }],
@@ -59,11 +68,13 @@ wss.on("connection", (ws) => {
 const info = { application: { font: "x", language: "en", platform: "windows", platformVersion: "10", version: "7.1.0" }, colors: {}, devicePixelRatio: 2, devices: [{ id: "d", name: "XL", size: { columns: 8, rows: 4 }, type: 2 }], plugin: { uuid: "space.7hills.deck", version: "0.1.0.0" } };
 const child = spawn(process.execPath, ["bin/plugin.js", "-port", String(port), "-pluginUUID", "space.7hills.deck", "-registerEvent", "registerPlugin", "-info", JSON.stringify(info)], {
 	cwd: path.resolve("space.7hills.deck.sdPlugin"),
-	env: { ...process.env, SEVENHILLS_SC_EXE: exe, LOCALAPPDATA: fs.mkdtempSync(path.join(os.tmpdir(), "deck-la-")) },
+	env: { ...process.env, SEVENHILLS_SC_EXE: exe, SEVENHILLS_LINK_DIR: linkDir, LOCALAPPDATA: fs.mkdtempSync(path.join(os.tmpdir(), "deck-la-")) },
 	stdio: "inherit",
 });
-await new Promise((r) => setTimeout(r, 4000));
+await new Promise((r) => setTimeout(r, 5000));
 child.kill();
+await new Promise((r) => stub.on("exit", r));
+console.log("link said:", stubOut.trim().split("\n").pop());
 wss.close();
 game.stop();
 for (const [, ctx] of keys) {

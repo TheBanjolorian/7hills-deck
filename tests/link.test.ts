@@ -39,19 +39,17 @@ test("connects to the game, reads frames and sends an action", async () => {
 	assert.equal(game.triggered[1].hold_ms, 800);
 });
 
-test("a game that refuses actions gets the switch in user.cfg and asks for a restart", async () => {
+test("a game that refuses actions says so and the plugin writes nothing", async () => {
 	const game = await fakeGame(() => "FILTERED");
 	const exe = fakeExe();
 	const userCfg = path.join(path.dirname(path.dirname(exe)), "user.cfg");
-	fs.writeFileSync(userCfg, "r_displayinfo = 3\r\nserver.game.telemetry.enabled = 1\r\n");
-	const link = new GameLink(async () => exe, () => [game.port]);
+	fs.writeFileSync(userCfg, "r_displayinfo = 3\r\n");
+	const link = new GameLink(async () => exe, () => [game.port], false);
 	stops.push(game.stop, () => link.stop());
 	link.start();
-	await until(() => link.live);
-	assert.equal(await link.trigger("v_lights_on"), "RESTART_GAME");
-	const cfg = readCfg(userCfg);
-	assert.equal(cfg[ACTIONS_KEY], "1");
-	assert.equal(cfg["r_displayinfo"], "3", "other lines stay");
+	await until(() => link.status.game === "ready");
+	assert.equal(await link.trigger("v_lights_on"), "FILTERED");
+	assert.equal(readCfg(userCfg)[ACTIONS_KEY], undefined);
 });
 
 test("no game running: says so, does not throw", async () => {

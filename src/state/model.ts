@@ -10,6 +10,8 @@
  *  - the shield face that dropped most in the last 5 s is the side taking fire.
  */
 import type { Frame } from "../game/client.js";
+import type { PartyView } from "../link/feed.js";
+import { crewOf, shipToVehicleState, weaponsFrame, type CrewInfo } from "./crew.js";
 
 export type Level = "ok" | "off" | "minor" | "major";
 export type SystemState = "ok" | "off" | "damaged" | "critical";
@@ -18,7 +20,7 @@ export type GunState = "ready" | "off" | "inop" | "lost";
 export type Deploy = "up" | "down" | "moving";
 
 export type Light = { level: Level; flashing: boolean };
-export type Gun = { key: string; label: string; size: string; maker: string; state: GunState };
+export type Gun = { key: string; label: string; size: string; maker: string; state: GunState; via?: string; seat?: string | null };
 
 export const SYSTEMS = ["pwr", "wpn", "thr", "shld", "cool", "qdrv", "radr"] as const;
 export const POWER = ["powerplants", "engines", "weapons", "coolers", "life_support", "gravity_generators", "sensors", "shield_generators", "shield_emitters"] as const;
@@ -27,6 +29,10 @@ export type PowerKey = (typeof POWER)[number];
 
 export type GameState = {
 	live: boolean;
+	/** The connection to 7Hills Link (set by the hub): connected, no_link, refused, old_link, connecting. */
+	link: string;
+	/** This PC is linked to 7Net in 7Hills Link (the party view needs it). */
+	pcLinked: boolean;
 	channel: string | null;
 	locomotion: "seated" | "on_foot" | "eva" | "unknown";
 	role: "pilot" | "gunner" | "crew" | null;
@@ -60,6 +66,10 @@ export type GameState = {
 	};
 	shipLights: boolean;
 	doors: { locked: boolean; open: boolean } | null;
+	/** The ship from the party view (7Net through 7Hills Link); null when not in a party aboard a ship. */
+	crew: CrewInfo | null;
+	/** Name of the crewmate the ship values come from, when they are not the member's own. */
+	shipVia: string | null;
 	body: {
 		health: number | null;
 		oxygen: number | null;
@@ -140,6 +150,7 @@ export class Tracker {
 	private faceHistory: { at: number; faces: number[] }[] = [];
 	private prevShield = 0;
 	private prevHull = 0;
+	private crewSeen = new Map<string, Set<string>>();
 	state: GameState = Tracker.empty(null);
 
 	constructor(private opts: ModelOptions = { hasHull: true }) {}
@@ -153,10 +164,10 @@ export class Tracker {
 		const lights = Object.fromEntries([...SYSTEMS, "prox", "hit", "misl"].map((k) => [k, { level: "ok", flashing: false }])) as GameState["lights"];
 		const power = Object.fromEntries(POWER.map((k) => [k, "off"])) as Record<PowerKey, PowerState>;
 		return {
-			live: false, channel, locomotion: "unknown", role: null, ship: null, master: null, spooled: false,
+			live: false, link: "connected", pcLinked: true, channel, locomotion: "unknown", role: null, ship: null, master: null, spooled: false,
 			shield: null, faces: [], hull: null, hitFace: null, systems: sys, lights, power, guns: [], chaff: null, flares: null,
 			flight: { gear: null, vtol: null, landed: false, coupled: false, gsafe: false, prox: false, lightAmp: false, speed: 0, h2: null, qt: null, boost: null, boostCritical: false },
-			shipLights: false, doors: null, body: null,
+			shipLights: false, doors: null, body: null, crew: null, shipVia: null,
 		};
 	}
 
@@ -170,15 +181,28 @@ export class Tracker {
 		this.lastHitAt = -Infinity;
 		this.prevShield = 0;
 		this.prevHull = 0;
+		this.crewSeen.clear();
 	}
 
-	update(frame: Frame | null, now: number, live: boolean, channel: string | null): GameState {
+	update(frame: Frame | null, now: number, live: boolean, channel: string | null, view: PartyView | null = null): GameState {
+		const crew = crewOf(view, now);
+		// Aboard but not seated: the member's own frame has no ship; take the one the crew reports.
+		if (frame && live && !frame.vehicle?.state && crew?.ship) {
+			// Countermeasures from the ship; its guns come per seat from the stations below,
+			// so the reporter's own guns are not counted twice.
+			const ws = weaponsFrame(crew.ship);
+			frame = { ...frame, vehicle: { state: shipToVehicleState(crew.shipId, crew.ship) }, weapons: ws ? { ...ws, weapons: [] } : frame.weapons };
+		} else if (crew) {
+			crew.info.reportedBy = null; // seated: the ship values are the member's own
+		}
 		if (!frame || !live) {
 			this.state = { ...Tracker.empty(channel), live: false };
 			return this.state;
 		}
 		const st = Tracker.empty(channel);
 		st.live = true;
+		st.crew = crew?.info ?? null;
+		st.shipVia = crew?.info.reportedBy ?? null;
 
 		const actor = frame.actor ?? {};
 		const astate = actor.state ?? {};
@@ -199,6 +223,9 @@ export class Tracker {
 		}
 
 		const vs = frame.vehicle?.state;
+		// 7Hills Link prints every field the build has, so a 5.0 frame always carries health.
+		if (vs && typeof vs === "object" && ("health" in vs || "shields" in vs)) this.opts = { ...this.opts, hasHull: true };
+		else if (vs && typeof vs === "object" && "annunciators" in vs && !("health" in vs)) this.opts = { ...this.opts, hasHull: false };
 		const seat = String(astate.seat_name ?? "");
 		const vname = vs ? String(vs.name ?? "") : "";
 		if (vname !== this.vehicle || (vname && seat !== this.seat)) this.resetShip();
@@ -303,6 +330,25 @@ export class Tracker {
 				else state = now - (this.notReadySince.get(id) ?? now) >= INOP_MS ? "inop" : "ready";
 				return { key: id, label: g.label, size: g.size, maker: g.maker, state };
 			});
+
+		// Crewmates' seat guns (turrets) from the party view: their own game reports them.
+		if (crew) {
+			for (const station of crew.info.stations) {
+				const seen = this.crewSeen.get(station.userId) ?? new Set<string>();
+				const present = new Set(station.weapons.map((w) => w.name));
+				for (const w of station.weapons) {
+					seen.add(w.name);
+					const n = gunName(w.name);
+					st.guns.push({ key: `${station.userId}:${w.name}`, label: n.label, size: n.size, maker: n.maker, via: station.name, seat: station.seat, state: !w.powered ? "off" : w.ready ? "ready" : "inop" });
+				}
+				for (const name of seen) {
+					if (present.has(name) || !station.weapons.length) continue;
+					const n = gunName(name);
+					st.guns.push({ key: `${station.userId}:${name}`, label: n.label, size: n.size, maker: n.maker, via: station.name, seat: station.seat, state: "lost" });
+				}
+				this.crewSeen.set(station.userId, seen);
+			}
+		}
 
 		const cms: any[] = frame.weapons?.countermeasures ?? [];
 		if (frame.weapons) {
