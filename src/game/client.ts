@@ -85,7 +85,7 @@ export class GameLink extends EventEmitter {
 
 	start(): void {
 		this.stopped = false;
-		void this.tick();
+		this.safeTick();
 	}
 
 	stop(): void {
@@ -107,7 +107,7 @@ export class GameLink extends EventEmitter {
 	private later(ms: number): void {
 		if (this.stopped) return;
 		if (this.timer) clearTimeout(this.timer);
-		this.timer = setTimeout(() => void this.tick(), ms);
+		this.timer = setTimeout(() => this.safeTick(), ms);
 	}
 
 	private drop(): void {
@@ -117,6 +117,14 @@ export class GameLink extends EventEmitter {
 		this.stream = null;
 		this.client?.close();
 		this.client = null;
+	}
+
+	/** A failed lookup or connect must never take the plugin down; try again later. */
+	private safeTick(): void {
+		this.tick().catch((e) => {
+			this.setStatus({ game: "error", error: String((e as Error)?.message ?? e) });
+			this.later(15000);
+		});
 	}
 
 	private async tick(): Promise<void> {
@@ -138,8 +146,19 @@ export class GameLink extends EventEmitter {
 		this.schemaHasActions = Boolean(root.lookupService(SERVICE).methods.TriggerGameAction);
 		this.hasHull = Boolean(root.lookupType("sc.game.telemetry.v1.VehicleState").fields.health);
 		this.setStatus({ game: "connecting", channel: this.install.channel, error: undefined, actions: this.schemaHasActions ? "unknown" : "not_supported" });
+		if (!this.frames && !this.schemaHasActions) {
+			// Actions only, and this build has none (LIVE 4.x): nothing to connect to. Look again
+			// later, a patch or a switch to PTU can bring them.
+			this.setStatus({ game: "ready", actions: "not_supported" });
+			return this.later(30000);
+		}
 		for (const port of this.ports(this.install)) {
-			if (this.frames ? await this.tryPort(root, port) : await this.tryActionsPort(root, port)) return;
+			try {
+				if (this.frames ? await this.tryPort(root, port) : await this.tryActionsPort(root, port)) return;
+			} catch (e) {
+				this.setStatus({ game: "error", error: String((e as Error).message ?? e) });
+				return this.later(15000);
+			}
 		}
 		this.later(4000);
 	}
@@ -239,8 +258,8 @@ export class GameLink extends EventEmitter {
 	/** Send one action. Actions are spaced out so the game does not answer RATE_LIMITED. */
 	trigger(action: string, holdMs = 0): Promise<ActionResult> {
 		const run = async (): Promise<ActionResult> => {
+			if (this.install && this.status.actions === "not_supported") return "NOT_SUPPORTED";
 			if (!this.client || !this.install) return "NOT_IN_GAME";
-			if (this.status.actions === "not_supported") return "NOT_SUPPORTED";
 			const res = await new Promise<ActionResult>((resolve) => {
 				this.client!.TriggerGameAction({ action_name: action, hold_ms: holdMs }, (err, r) => {
 					// A 5.0 build without the actions line in user.cfg: the member turns on

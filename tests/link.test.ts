@@ -59,3 +59,12 @@ test("no game running: says so, does not throw", async () => {
 	await until(() => link.status.game === "not_running");
 	assert.equal(await link.trigger("v_lights_on"), "NOT_IN_GAME");
 });
+
+test("LIVE 4.x without actions: actions-only mode says not supported and does not throw", async () => {
+	const exe = fakeExe(true);
+	const link = new GameLink(async () => exe, () => [1], false);
+	stops.push(() => link.stop());
+	link.start();
+	await until(() => link.status.actions === "not_supported" && link.status.game === "ready");
+	assert.equal(await link.trigger("v_lights_on"), "NOT_SUPPORTED");
+});

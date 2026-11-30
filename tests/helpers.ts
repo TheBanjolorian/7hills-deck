@@ -8,13 +8,21 @@ import descriptor from "protobufjs/ext/descriptor/index.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
-export function fixtureRoot(): protobuf.Root {
-	return new protobuf.Root().loadSync(path.join(here, "fixtures", "telemetry.proto"), { keepCase: true });
+export function fixtureRoot(live4 = false): protobuf.Root {
+	const file = path.join(here, "fixtures", "telemetry.proto");
+	if (!live4) return new protobuf.Root().loadSync(file, { keepCase: true });
+	// LIVE 4.x: no ship actions in the schema.
+	const text = fs
+		.readFileSync(file, "utf8")
+		.split("\n")
+		.filter((l) => !/TriggerGameAction|Triggerable/.test(l))
+		.join("\n");
+	return protobuf.parse(text, new protobuf.Root(), { keepCase: true }).root;
 }
 
 /** A fake StarCitizen.exe: junk bytes with the schema's FileDescriptorProtos embedded, like the real one. */
-export function fakeExe(): string {
-	const root = fixtureRoot();
+export function fakeExe(live4 = false): string {
+	const root = fixtureRoot(live4);
 	const set = (root as unknown as { toDescriptor(e: string): { file: unknown[] } }).toDescriptor("proto3");
 	const FDP = (descriptor as unknown as { FileDescriptorProto: protobuf.Type }).FileDescriptorProto;
 	const parts: Buffer[] = [Buffer.alloc(5000, 0x41)];
