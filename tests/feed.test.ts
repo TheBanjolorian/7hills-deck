@@ -66,7 +66,7 @@ test("reads deck.json, sends the key, gets status, frame and view", async () => 
 	await until(() => f.state === "connected" && f.view != null && f.frame != null);
 	assert.equal(f.status.channel, "PTU");
 	assert.equal(f.view?.party?.name, "Nightfall");
-	assert.equal(link.seen[0].ua, "7HillsDeck/0.2.3");
+	assert.equal(link.seen[0].ua, "7HillsDeck/0.2.4");
 });
 
 test("a newer Link API: old_link", async () => {

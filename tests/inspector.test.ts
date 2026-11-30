@@ -40,7 +40,8 @@ for (const asString of [true, false]) {
 		sel.value = "system.cool";
 		sel.dispatchEvent(new dom.window.Event("change"));
 		const set = sent.find((m) => m.event === "setSettings") as { context: string; payload: { item: string } };
-		assert.equal(set.context, "CTX1");
+		assert.ok(sent.some((m) => m.event === "setSettings" && m.context === "PI1"), "sent with the inspector UUID");
+		assert.equal(set.context, "PI1");
 		assert.equal(set.payload.item, "system.cool");
 		const direct = sent.find((m) => m.event === "sendToPlugin" && (m.payload as { setSettings?: unknown }).setSettings) as { payload: { setSettings: { item: string } } };
 		assert.equal(direct.payload.setSettings.item, "system.cool");

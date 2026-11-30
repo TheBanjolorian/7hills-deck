@@ -145,13 +145,13 @@ export class GameLink extends EventEmitter {
 		}
 		this.schemaHasActions = Boolean(root.lookupService(SERVICE).methods.TriggerGameAction);
 		this.hasHull = Boolean(root.lookupType("sc.game.telemetry.v1.VehicleState").fields.health);
-		this.setStatus({ game: "connecting", channel: this.install.channel, error: undefined, actions: this.schemaHasActions ? "unknown" : "not_supported" });
 		if (!this.frames && !this.schemaHasActions) {
 			// Actions only, and this build has none (LIVE 4.x): nothing to connect to. Look again
 			// later, a patch or a switch to PTU can bring them.
-			this.setStatus({ game: "ready", actions: "not_supported" });
+			this.setStatus({ game: "ready", channel: this.install.channel, error: undefined, actions: "not_supported" });
 			return this.later(30000);
 		}
+		this.setStatus({ game: "connecting", channel: this.install.channel, error: undefined, actions: this.schemaHasActions ? "unknown" : "not_supported" });
 		for (const port of this.ports(this.install)) {
 			try {
 				if (this.frames ? await this.tryPort(root, port) : await this.tryActionsPort(root, port)) return;

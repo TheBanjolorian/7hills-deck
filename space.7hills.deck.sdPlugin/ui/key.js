@@ -38,10 +38,19 @@
 
 	function save() {
 		settings = Object.assign({}, settings, { item: sel.value, custom: custom.value.trim() });
-		const a = send({ event: "setSettings", context: context, action: uuid, payload: settings });
-		const b = send({ event: "sendToPlugin", context: context, action: uuid, payload: { setSettings: settings } });
-		lastSendFailed = !a && !b;
+		// Stream Deck wants the inspector's own UUID as context; older notes say the action's.
+		// Send to both when they differ: a message for an unknown context is dropped.
+		let ok = false;
+		for (const ctx of contexts()) {
+			ok = send({ event: "setSettings", context: ctx, action: uuid, payload: settings }) || ok;
+			ok = send({ event: "sendToPlugin", context: ctx, action: uuid, payload: { setSettings: settings } }) || ok;
+		}
+		lastSendFailed = !ok;
 		show();
+	}
+
+	function contexts() {
+		return context && context !== piUuid ? [piUuid, context] : [piUuid];
 	}
 
 	function labelOf(id) {
@@ -92,8 +101,10 @@
 		}
 		socket.onopen = () => {
 			send({ event: registerEvent, uuid: piUuid });
-			send({ event: "getSettings", context: context });
-			send({ event: "sendToPlugin", context: context, action: uuid, payload: { hello: "pi=" + String(piUuid).slice(0, 8) + " ctx=" + String(context).slice(0, 8) } });
+			for (const ctx of contexts()) {
+				send({ event: "getSettings", context: ctx });
+				send({ event: "sendToPlugin", context: ctx, action: uuid, payload: { hello: "via=" + String(ctx).slice(0, 8) + " pi=" + String(piUuid).slice(0, 8) + " ctx=" + String(context).slice(0, 8) } });
+			}
 			setConn("Connected to Stream Deck", true);
 		};
 		socket.onerror = () => setConn("Connection to Stream Deck failed", false);
