@@ -1,0 +1,46 @@
+name: Build 7Hills Deck
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - name: Pack
+        run: npx streamdeck pack space.7hills.deck.sdPlugin --output dist --force --no-update-check
+      - name: Version
+        id: v
+        run: echo "version=$(node -p "require('./space.7hills.deck.sdPlugin/manifest.json').Version.split('.').slice(0,3).join('.')")" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: 7hills-deck-${{ steps.v.outputs.version }}
+          path: dist/space.7hills.deck.streamDeckPlugin
+      # Every push to main publishes (or refreshes) the release for the version in manifest.json.
+      - name: Release
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.v.outputs.version }}
+          name: 7Hills Deck v${{ steps.v.outputs.version }}
+          files: dist/space.7hills.deck.streamDeckPlugin
+          body: |
+            Stream Deck plugin for Star Citizen, fed by 7Hills Link (0.12.0 or later).
+
+            Install: double-click `space.7hills.deck.streamDeckPlugin` (Stream Deck 7.1 or later, Windows).
+            Download: https://github.com/TheBanjolorian/7hills-deck/releases/latest/download/space.7hills.deck.streamDeckPlugin
