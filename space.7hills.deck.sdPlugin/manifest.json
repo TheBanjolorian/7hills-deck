@@ -79,7 +79,6 @@
 		{
 			"Name": "profiles/7Hills Engineering",
 			"DeviceType": 2,
-			"ReadOnly": false,
 			"DontAutoSwitchWhenInstalled": true
 		}
 	]
