@@ -107,3 +107,20 @@ test("7Hills Link missing or refusing: keys say what to do", () => {
 	t.state.link = "connected";
 	assert.equal(linkProblem(t.state, "X"), null);
 });
+
+test("frameFromLive: 7Net's stored row reads like a frame from the game", async () => {
+	const { frameFromLive } = await import("../src/state/crew.js");
+	const row = {
+		locomotion: "seated", crew_role: "pilot", seat_name: "Pilot", vehicle_id: "AEGS_Gladius_1",
+		vitals: { health: { current: 80, max: 100 } }, environment: { temperature: 21, breathable: true, radiation: 0 },
+		ship: { class_name: "AEGS_Gladius", health: 0.9, master_mode: "scm", shields: { level: 0.5, faces: [] }, power: { weapons: true }, annunciators: { cool: "minor_on" }, heading: 90, weapons: { preset_index: 1, preset_name: "All", gimbals_locked: true, items: [], countermeasures: [] } },
+	};
+	const t = new Tracker();
+	t.update(frameFromLive(row) as never, NOW, true, "PTU");
+	assert.equal(t.state.ship?.display, "GLADIUS");
+	assert.equal(t.state.master, "SCM");
+	assert.equal(t.state.systems.cool, "damaged");
+	assert.equal(t.state.flight.heading, 90);
+	assert.equal(t.state.preset?.name, "All");
+	assert.equal(t.state.body?.health, 0.8);
+});

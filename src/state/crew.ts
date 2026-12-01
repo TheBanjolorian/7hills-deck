@@ -42,6 +42,7 @@ export function shipToVehicleState(id: string, s: Json): Json {
 			instruments: {
 				speed: s.speed ?? 0, hydrogen_fuel: s.hydrogen ?? 0, quantum_fuel: s.quantum ?? 0,
 				radar_altitude: s.radar_altitude ?? 0, vertical_speed_indicator: s.vsi ?? 0,
+				...(s.altitude != null ? { altitude: s.altitude } : {}), ...(s.heading != null ? { heading: s.heading } : {}),
 				g_meter: { current: s.g ?? 0, max: s.g_max ?? 0 },
 				boost: s.boost ?? {},
 			},
@@ -58,6 +59,8 @@ export function weaponsFrame(s: Json): Json | null {
 	const w = s.weapons;
 	if (!w) return null;
 	return {
+		...(w.preset_index != null ? { preset_index: w.preset_index, preset_name: w.preset_name ?? "" } : {}),
+		...(w.gimbals_locked != null ? { settings: { gimbals_locked: Boolean(w.gimbals_locked) } } : {}),
 		weapons: (w.items ?? []).map((i: Json) => ({ name: i.name ?? "", is_powered: Boolean(i.powered), ready_to_fire: Boolean(i.ready) })),
 		countermeasures: (w.countermeasures ?? []).map((c: Json) => ({ type: up(c.type), amount: c.amount ?? 0 })),
 	};
@@ -91,4 +94,31 @@ export function crewOf(view: PartyView | null | undefined, now: number): { info:
 				})),
 		},
 	};
+}
+
+/**
+ * A member's own row as 7Net stores it (telemetry_live, lib/telemetry-server.ts
+ * normalizeFrame) turned back into a game frame, for 7Net's full-screen deck page: the
+ * same model then reads it as the plugin reads Link's frames.
+ */
+export function frameFromLive(row: Json | null | undefined): Json | null {
+	if (!row) return null;
+	const v: Json = row.vitals ?? {};
+	const e: Json = row.environment ?? {};
+	const frame: Json = {
+		actor: {
+			state: { locomotion: up(row.locomotion) ?? "", crew_role: up(row.crew_role) ?? "", seat_name: row.seat_name ?? "" },
+			vitals: {
+				health: v.health, oxygen: v.oxygen, hunger: v.hunger, thirst: v.thirst, body_temperature: v.body_temperature,
+				heart_rate: v.heart_rate, gravity: v.gravity, pressure: v.pressure, intoxication_level: v.intoxication ?? 0,
+			},
+			environment: { external_temperature: e.temperature, ambient_radiation_rate: e.radiation, breathable_atmosphere: Boolean(e.breathable) },
+		},
+	};
+	if (row.ship && row.vehicle_id) {
+		frame.vehicle = { state: shipToVehicleState(row.vehicle_id, row.ship) };
+		const w = weaponsFrame(row.ship);
+		if (w) frame.weapons = w;
+	}
+	return frame;
 }

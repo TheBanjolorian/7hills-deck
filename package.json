@@ -11,7 +11,8 @@
     "test": "tsx --test tests/*.test.ts",
     "typecheck": "tsc --noEmit",
     "pack": "npm run build && streamdeck pack space.7hills.deck.sdPlugin --output dist --force",
-    "preview": "tsx scripts/preview.ts"
+    "preview": "tsx scripts/preview.ts",
+    "web": "esbuild src/web.ts --bundle --format=esm --platform=neutral --target=es2019 --outfile=dist/deck-core.mjs --legal-comments=none"
   },
   "license": "MIT",
   "dependencies": {
@@ -28,6 +29,7 @@
     "@types/jsdom": "^21.1.7",
     "@types/node": "^26.6.11",
     "@types/ws": "^8.18.2",
+    "esbuild": "^0.28.2",
     "fflate": "^0.8.3",
     "jsdom": "^26.1.0",
     "rollup": "^4.69.1",
