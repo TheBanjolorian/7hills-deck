@@ -72,6 +72,8 @@ export class Hub {
 		const s = this.tracker.update(this.feed.frame, Date.now(), this.live, this.feed.status.channel ?? null, this.feed.view);
 		s.link = this.feed.state;
 		s.pcLinked = this.feed.state !== "connected" || Boolean(this.feed.status.linked);
+		s.nav = { targets: this.feed.view?.nav ?? [], where: this.feed.where };
+		s.bars = this.feed.view?.power ?? null;
 		this.state = s;
 	}
 
@@ -84,6 +86,12 @@ export class Hub {
 		this.targets.set(key.id, key);
 		this.views.set(key.id, view);
 		this.drawn.delete(key.id);
+	}
+
+	/** Draw every key again now (after a press changed what they show). */
+	redraw(): void {
+		this.drawn.clear();
+		this.draw();
 	}
 
 	hide(id: string): void {

@@ -3,9 +3,16 @@
  */
 import type { GameState, PowerKey, SystemKey } from "./state/model.js";
 import type { KeyView, Tone } from "./render/key.js";
+import type { NavTarget } from "./link/feed.js";
+import { ARROWS, DIRS, dirOf, distanceText, guideTo, NavState, type Dir, type Guide } from "./state/nav.js";
+
+/** Which waypoint is followed, the list's filter and page: one for every key. */
+export const navState = new NavState();
 
 type Item = { id: string; label: string; group: string; hint?: string };
-export type StatusItem = Item & { view(s: GameState): KeyView };
+/** Per-key settings a view may use (the page tile's name). */
+export type ViewOpts = { custom?: string };
+export type StatusItem = Item & { view(s: GameState, o?: ViewOpts): KeyView; /** A press does something (waypoint keys). */ press?(s: GameState): void };
 export type SwitchItem = Item & { read(s: GameState): boolean | null; on: string; off: string; onText: string; offText: string; needsShip: boolean };
 export type ActionItem = Item & { action: string; holdMs?: number; confirmMs?: number; holdable?: boolean };
 
@@ -53,8 +60,8 @@ function systemView(k: SystemKey): StatusItem {
 			const l = s.lights[k];
 			const st = s.systems[k];
 			const map: Record<string, [string, Tone]> = { ok: ["OK", "ok"], off: ["OFF", "off"], damaged: ["DAMAGED", "warn"], critical: ["CRITICAL", "alarm"] };
-			const [value, tone] = map[st];
-			return { label, value, sub: k.toUpperCase(), tone, flash: l.flashing };
+			const [state, tone] = map[st];
+			return { label: "", value: label, sub: state, tone, flash: l.flashing };
 		},
 	};
 }
@@ -66,8 +73,8 @@ function powerView(k: PowerKey): StatusItem {
 			const label = POWER_LABELS[k];
 			if (!s.ship) return noShip(label);
 			const p = s.power[k];
-			if (p === "offline") return { label, value: "OFFLINE", sub: "lost after hit", tone: "alarm", flash: true };
-			return { label, value: p === "on" ? "ON" : "OFF", tone: p === "on" ? "on" : "off" };
+			if (p === "offline") return { label: "", value: label, sub: "OFFLINE · hit", tone: "alarm", flash: true };
+			return { label: "", value: label, sub: p === "on" ? "ON" : "OFF", tone: p === "on" ? "on" : "off" };
 		},
 	};
 }
@@ -92,12 +99,12 @@ function gunView(i: number): StatusItem {
 		id: `gun.${i + 1}`, label: `GUN ${i + 1}`, group: "Guns", hint: "Guns of the seat you sit in, in the order the game lists them.",
 		view(s) {
 			const g = s.guns[i];
-			if (!g) return { label: `GUN ${i + 1}`, value: "–", tone: "none" };
+			if (!g) return { label: "", value: `GUN ${i + 1}`, sub: "–", tone: "none" };
 			const full = `${g.size} ${g.label}`.trim();
-			const label = (full.length <= 14 ? full : `${g.size} ${g.label.split(" ").pop()}`.trim()) || `GUN ${i + 1}`;
+			const label = (full.length <= 14 ? full : `${g.size} ${g.label.split(" ").pop()}`.trim()) || "";
 			const map: Record<string, [string, Tone]> = { ready: ["READY", "ok"], off: ["OFF", "off"], inop: ["INOP", "alarm"], lost: ["LOST", "alarm"] };
-			const [value, tone] = map[g.state];
-			return { label, value, sub: g.via ? `via ${g.via}` : g.maker, tone, flash: g.state === "inop" };
+			const [state, tone] = map[g.state];
+			return { label, value: `GUN ${i + 1}`, sub: g.via ? `${state} · ${g.via}` : state, tone, flash: g.state === "inop" };
 		},
 	};
 }
@@ -113,6 +120,439 @@ function vital(id: string, label: string, get: (b: NonNullable<GameState["body"]
 	};
 }
 
+const SIDE_LABELS = ["FRONT", "REAR", "LEFT", "RIGHT"];
+const SYS_SHORT: Record<string, string> = { pwr: "PWR", wpn: "WPN", thr: "THR", shld: "SHLD", cool: "COOL", qdrv: "QDRV", radr: "RADR" };
+
+/** Faults among the seven system lights, worst first. */
+function faults(s: GameState): { lit: string[]; major: boolean } {
+	const lit = (Object.keys(SYS_SHORT) as SystemKey[]).filter((k) => s.systems[k] === "damaged" || s.systems[k] === "critical");
+	return { lit: lit.map((k) => SYS_SHORT[k]), major: lit.some((k) => s.systems[k] === "critical") };
+}
+const offlineCount = (s: GameState) => (Object.values(s.power) as string[]).filter((p) => p === "offline").length;
+
+/** Page tile: the profile sets the text, "ENGINEERING 1/7". */
+export const PAGE_COLORS: Record<string, [string, string, string]> = {
+	ENGINEERING: ["#2A2350", "#7F77DD", "#E4DDFF"],
+	POWER: ["#1C2A3A", "#6AA7E0", "#CFE6FF"],
+	COMBAT: ["#2E2440", "#B08AE0", "#EBDDFF"],
+	"POWER BARS": ["#16303A", "#4FB3C8", "#C9F1FA"],
+	SHIELDS: ["#1A2E44", "#5B8FD6", "#D2E4FF"],
+	WAYPOINT: ["#1E2A2E", "#7FA3AD", "#DCEFF3"],
+	WAYPOINTS: ["#1E2A2E", "#7FA3AD", "#DCEFF3"],
+};
+export function parsePage(custom: string | undefined): { name: string; i: number; n: number } {
+	const m = /^(.*?)\s+(\d+)\s*\/\s*(\d+)\s*$/.exec(String(custom ?? "").trim());
+	if (!m) return { name: String(custom ?? "").trim().toUpperCase() || "PAGE", i: 0, n: 0 };
+	return { name: m[1].toUpperCase(), i: Number(m[2]) - 1, n: Number(m[3]) };
+}
+
+function MORE_STATUS(): StatusItem[] {
+	const sideView = (i: number): StatusItem => ({
+		id: `shield.${SIDE_LABELS[i].toLowerCase()}`, label: SIDE_LABELS[i], group: "Shields",
+		hint: "One shield side on ships with four faces. Which game face is which side is still to be checked in game.",
+		view(s) {
+			const label = SIDE_LABELS[i];
+			if (!s.ship) return noShip(label);
+			if (s.shield == null) return noData(label);
+			if (s.faces.length < 2) return i === 0 ? { label: "", value: "SHIELDS", sub: pct(s.shield), bar: s.shield, tone: level(s.shield) } : { label: "", value: label, sub: "one-face ship", tone: "off" };
+			if (s.master === "NAV") return { label: "", value: label, sub: "NAV · off", tone: "off" };
+			const f = s.faces[i] ?? null;
+			return { label, value: pct(f), bar: f ?? 0, tone: level(f), flash: f === 0 || s.hitFace === i };
+		},
+	});
+	return [
+		{
+			id: "page", label: "PAGE TILE", group: "Page", hint: "Names the page. Write the name and the page number in the box below, e.g. ENGINEERING 1/7. Shows faults from the other pages.",
+			view(s, o) {
+				const p = parsePage(o?.custom);
+				const colors = PAGE_COLORS[p.name] ?? PAGE_COLORS.ENGINEERING;
+				let sub: string | undefined;
+				let tone: Tone = "plan";
+				const off = offlineCount(s);
+				const f = faults(s);
+				if (s.ship && s.lights.misl.level === "major") sub = "MISSILE INBOUND";
+				else if (s.ship && off && p.name !== "POWER") sub = `POWER ${off} OFF`;
+				else if (s.ship && f.lit.length && p.name !== "ENGINEERING") sub = `${f.lit.length} FAULT${f.lit.length > 1 ? "S" : ""}`;
+				return { label: "", value: p.name, sub, tone, colors: sub ? [colors[0], "#E2483F", colors[2]] : colors, dots: p.n > 1 ? { i: p.i, n: p.n } : undefined };
+			},
+		},
+		{
+			id: "shiphealth", label: "SHIP HEALTH", group: "Ship", hint: "Hull, shields and the warning lights in one key: OK, WARN or CRIT.",
+			view(s) {
+				if (!s.ship) return noShip("SHIP HEALTH");
+				const f = faults(s);
+				const off = offlineCount(s);
+				const crit = (s.hull != null && s.hull < 0.25) || f.major || off > 0 || s.lights.misl.level === "major";
+				const warn = (s.hull != null && s.hull < 0.75) || (s.shield != null && s.master !== "NAV" && s.shield < 0.5) || f.lit.length > 0;
+				const why = f.lit.length ? f.lit.join(" ") : off ? `${off} power off` : s.hull != null ? `hull ${pct(s.hull)}` : "";
+				return { label: "", value: "SHIP HEALTH", sub: crit ? `CRIT · ${why}` : warn ? `WARN · ${why}` : "OK", tone: crit ? "alarm" : warn ? "warn" : "ok", flash: crit };
+			},
+		},
+		{
+			id: "systems", label: "SYSTEMS", group: "Systems (damage lights)", hint: "How many of the seven system lights show damage, and which.",
+			view(s) {
+				if (!s.ship) return noShip("SYSTEMS");
+				const f = faults(s);
+				if (!f.lit.length) return { label: "", value: "SYSTEMS", sub: "ALL OK", tone: "ok" };
+				return { label: "", value: "SYSTEMS", sub: `${f.lit.length} · ${f.lit.join(" ")}`, tone: f.major ? "alarm" : "warn", flash: f.major };
+			},
+		},
+		{
+			id: "prox", label: "PROX", group: "Combat", hint: "The proximity (collision) warning light.",
+			view(s) {
+				if (!s.ship) return noShip("PROX");
+				const l = s.lights.prox;
+				if (l.level === "major") return { label: "", value: "PROX", sub: "COLLISION", tone: "alarm", flash: true };
+				if (l.level === "minor") return { label: "", value: "PROX", sub: "CLOSE", tone: "warn", flash: l.flashing };
+				return { label: "", value: "PROX", sub: "clear", tone: "ok" };
+			},
+		},
+		{
+			id: "threat", label: "THREAT", group: "Combat", hint: "Missile, hits and collision warning in one key.",
+			view(s) {
+				if (!s.ship) return noShip("THREAT");
+				const parts: string[] = [];
+				if (s.lights.misl.level === "major") parts.push("MISSILE");
+				else if (s.lights.misl.level === "minor") parts.push("LOCK");
+				if (s.lights.hit.level === "major" || s.lights.hit.level === "minor") parts.push("HIT");
+				if (s.lights.prox.level === "major") parts.push("PROX");
+				if (!parts.length) return { label: "", value: "THREAT", sub: "none", tone: "ok" };
+				const alarm = parts.includes("MISSILE") || parts.includes("HIT") || parts.includes("PROX");
+				return { label: "", value: "THREAT", sub: parts.join(" · "), tone: alarm ? "alarm" : "warn", flash: alarm };
+			},
+		},
+		{
+			id: "lasthit", label: "LAST HIT", group: "Combat", hint: "Which side took the last hit and how long ago (sides on four-face ships only).",
+			view(s) {
+				if (!s.ship) return noShip("LAST HIT");
+				if (s.lastHitS == null) return { label: "", value: "LAST HIT", sub: "none", tone: "off" };
+				const side = s.lastHitFace != null ? SIDE_LABELS[s.lastHitFace] : "";
+				const ago = s.lastHitS < 60 ? `${s.lastHitS} s` : `${Math.round(s.lastHitS / 60)} min`;
+				return { label: "", value: "LAST HIT", sub: [side, ago].filter(Boolean).join(" · "), tone: s.lastHitS <= 5 ? "alarm" : s.lastHitS <= 30 ? "warn" : "off", flash: s.lastHitS <= 2 };
+			},
+		},
+		{
+			id: "cm", label: "CM", group: "Combat", hint: "Countermeasures: chaff / flares.",
+			view(s) {
+				if (s.chaff == null || s.flares == null) return noShip("CM");
+				const low = Math.min(s.chaff, s.flares);
+				return { label: "CM", value: `${s.chaff} / ${s.flares}`, sub: "chaff / flares", tone: low === 0 ? "alarm" : low <= 2 ? "warn" : "ok" };
+			},
+		},
+		{
+			id: "power.count", label: "POWER x/9", group: "Power", hint: "How many of the nine power groups are on; red when one was knocked out.",
+			view(s) {
+				if (!s.ship) return noShip("POWER");
+				const vals = Object.values(s.power) as string[];
+				const on = vals.filter((p) => p === "on").length;
+				const off = offlineCount(s);
+				return { label: "", value: `POWER ${on}/${vals.length}`, sub: off ? `${off} OFFLINE` : on === vals.length ? "all on" : `${vals.length - on} off`, tone: off ? "alarm" : on ? "ok" : "off", flash: off > 0 };
+			},
+		},
+		{
+			id: "gmeter", label: "G-METER", group: "Flight", hint: "G-force now against the ship's limit (5.0).",
+			view(s) {
+				if (!s.ship) return noShip("G-METER");
+				if (s.flight.g == null) return noData("G-METER");
+				const r = s.flight.gMax ? s.flight.g / s.flight.gMax : 0;
+				return { label: "G-METER", value: `${s.flight.g.toFixed(1)} g`, sub: s.flight.gMax ? `max ${s.flight.gMax.toFixed(0)} g` : undefined, bar: r, tone: r > 0.9 ? "alarm" : r > 0.7 ? "warn" : "ok" };
+			},
+		},
+		{
+			id: "doors", label: "DOORS", group: "Ship",
+			view(s) {
+				if (!s.ship || !s.doors) return noShip("DOORS");
+				return { label: "", value: "DOORS", sub: `${s.doors.open ? "open" : "closed"} · ${s.doors.locked ? "locked" : "unlocked"}`, tone: s.doors.open ? "warn" : s.doors.locked ? "ok" : "info" };
+			},
+		},
+		{
+			id: "preset", label: "PRESET", group: "Guns", hint: "Active weapon preset of your seat (5.0).",
+			view(s) {
+				if (!s.preset) return { label: "PRESET", value: "–", tone: "off" };
+				return { label: "PRESET", value: String(s.preset.index + 1), sub: s.preset.name || undefined, tone: "info" };
+			},
+		},
+		{
+			id: "gimbals", label: "GIMBALS", group: "Guns",
+			view: (s) => (s.gimbalsLocked == null ? { label: "", value: "GIMBALS", sub: "–", tone: "off" } : { label: "", value: "GIMBALS", sub: s.gimbalsLocked ? "LOCKED" : "FREE", tone: s.gimbalsLocked ? "info" : "ok" }),
+		},
+		{
+			id: "esp", label: "ESP", group: "Flight",
+			view: (s) => (s.ship ? { label: "", value: "ESP", sub: s.flight.esp ? "ON" : "OFF", tone: s.flight.esp ? "ok" : "off" } : noShip("ESP")),
+		},
+		{
+			id: "cruise", label: "CRUISE", group: "Flight",
+			view: (s) => (s.ship ? { label: "", value: "CRUISE", sub: s.flight.cruise ? "ON" : "OFF", tone: s.flight.cruise ? "ok" : "off" } : noShip("CRUISE")),
+		},
+		{
+			id: "speedlimit", label: "SPEED LIMIT", group: "Flight",
+			view: (s) => (s.ship ? { label: "", value: "SPEED LIMIT", sub: s.flight.speedLimit ? "ON" : "OFF", tone: s.flight.speedLimit ? "ok" : "off" } : noShip("SPEED LIMIT")),
+		},
+		{
+			id: "altitude", label: "ALTITUDE", group: "Flight",
+			view: (s) => (s.ship && s.flight.altitude != null ? { label: "ALTITUDE", value: dist(s.flight.altitude), tone: "info" } : noShip("ALTITUDE")),
+		},
+		{
+			id: "radaralt", label: "RADAR ALT", group: "Flight", hint: "Height above the ground.",
+			view: (s) => (s.ship && s.flight.radarAlt != null ? { label: "RADAR ALT", value: dist(s.flight.radarAlt), tone: s.flight.radarAlt < 50 && !s.flight.landed ? "warn" : "info" } : noShip("RADAR ALT")),
+		},
+		{
+			id: "vspeed", label: "V-SPEED", group: "Flight",
+			view: (s) => (s.ship && s.flight.vspeed != null ? { label: "V-SPEED", value: `${s.flight.vspeed > 0 ? "▲" : s.flight.vspeed < 0 ? "▼" : ""}${Math.abs(Math.round(s.flight.vspeed))}`, sub: "m/s", tone: "info" } : noShip("V-SPEED")),
+		},
+		{
+			id: "heading", label: "HEADING", group: "Flight",
+			view: (s) => (s.ship && s.flight.heading != null ? { label: "HEADING", value: `${String(Math.round(((s.flight.heading % 360) + 360) % 360)).padStart(3, "0")}°`, tone: "info" } : noShip("HEADING")),
+		},
+		...[0, 1, 2, 3].map(sideView),
+	];
+}
+
+
+const KIND_COLORS: Record<NavTarget["kind"], [string, string, string]> = {
+	operation: ["#2A2350", "#7F77DD", "#E4DDFF"],
+	squad: ["#0F2A2A", "#1D9E75", "#BFF0E0"],
+	party: ["#0F2A2A", "#1D9E75", "#BFF0E0"],
+	personal: ["#0F1A24", "#378ADD", "#9FD8FF"],
+	shared: ["#0F1A24", "#378ADD", "#9FD8FF"],
+	bookmark: ["#1B232C", "#4A5866", "#C9D3DD"],
+};
+const KIND_LABEL: Record<NavTarget["kind"], string> = { operation: "OPERATION", squad: "SQUAD", party: "PARTY", personal: "PERSONAL", shared: "SHARED", bookmark: "BOOKMARK" };
+const LIST_SIZE = 16;
+const short = (t: string, n = 16) => (t.length <= n ? t : t.slice(0, n - 1) + "…");
+
+/** The followed target and how to get there. */
+function followed(s: GameState): Guide | null {
+	const t = navState.current(s.nav.targets);
+	return t ? guideTo(t, s.nav.where, s.flight.heading) : null;
+}
+const turnTone = (g: Guide): Tone => (g.arrived ? "ok" : g.turn == null ? "info" : Math.abs(g.turn) <= 10 ? "ok" : Math.abs(g.turn) > 120 ? "alarm" : "warn");
+
+function whereLine(g: Guide): string {
+	if (g.mode === "nopos") return "no position";
+	if (g.mode === "elsewhere") return g.target.qt_name ? `QT → ${g.target.qt_name}` : g.target.body_name ?? "elsewhere";
+	return g.km != null ? distanceText(g.km) : "here";
+}
+
+function NAV_STATUS(): StatusItem[] {
+	const none: KeyView = { label: "", value: "NO WAYPOINT", sub: "set one on 7Net", tone: "off" };
+	const dirKey = (d: Dir): StatusItem => ({
+		id: `wp.dir.${d}`, label: `ARROW ${d.toUpperCase()}`, group: "Waypoint", hint: "One of the eight arrows around the center: lights when that is the way to turn.",
+		view(s) {
+			const g = followed(s);
+			const idle: KeyView = { label: "", value: "", glyph: ARROWS[d], tone: "off" };
+			if (!g || !navState.follow) return idle;
+			if (g.arrived) return { label: "", value: "", glyph: ARROWS[d], tone: "ok" };
+			if (g.turn == null || dirOf(g.turn) !== d) return idle;
+			const a = Math.abs(Math.round(g.turn));
+			return { label: "", value: "", glyph: ARROWS[d], sub: d === "n" ? "on course" : `turn ${a}°`, tone: turnTone(g), flash: a > 120 };
+		},
+	});
+	return [
+		{
+			id: "wp.center", label: "WAYPOINT CENTER", group: "Waypoint", hint: "The middle of the arrows: distance to the followed waypoint.",
+			view(s) {
+				const g = followed(s);
+				if (!g) return none;
+				if (g.arrived) return { label: "", value: "HERE", sub: g.km != null ? distanceText(g.km) : undefined, tone: "ok" };
+				return { label: "", value: g.km != null ? distanceText(g.km) : "–", sub: g.mode === "elsewhere" ? whereLine(g) : g.mode === "nopos" ? "no position" : g.mode === "space" ? "open space" : undefined, tone: g.mode === "body" || g.mode === "space" ? turnTone(g) : "off" };
+			},
+		},
+		...DIRS.map(dirKey),
+		{
+			id: "wp.name", label: "WAYPOINT", group: "Waypoint", hint: "The waypoint you follow, and where it comes from.",
+			view(s) {
+				const t = navState.current(s.nav.targets);
+				if (!t) return none;
+				return { label: KIND_LABEL[t.kind], value: short(t.name.toUpperCase(), 18), sub: t.from ?? t.body_name ?? undefined, tone: "info", colors: KIND_COLORS[t.kind] };
+			},
+		},
+		{
+			id: "wp.prev", label: "‹ PREV", group: "Waypoint", hint: "Follow the previous waypoint.",
+			view(s) {
+				const n = s.nav.targets.length;
+				const t = navState.current(s.nav.targets);
+				const i = t ? s.nav.targets.findIndex((x) => x.id === t.id) + 1 : 0;
+				return { label: "", value: "‹ PREV", sub: n ? `${i} / ${n}` : "none", tone: n > 1 ? "info" : "off" };
+			},
+			press: (s) => navState.step(s.nav.targets, -1),
+		},
+		{
+			id: "wp.next", label: "NEXT ›", group: "Waypoint", hint: "Follow the next waypoint.",
+			view(s) {
+				const n = s.nav.targets.length;
+				const t = navState.current(s.nav.targets);
+				const nx = n ? s.nav.targets[((t ? s.nav.targets.findIndex((x) => x.id === t.id) : -1) + 1) % n] : null;
+				return { label: "", value: "NEXT ›", sub: nx ? short(nx.name, 18) : "none", tone: n > 1 ? "info" : "off" };
+			},
+			press: (s) => navState.step(s.nav.targets, 1),
+		},
+		{
+			id: "wp.distance", label: "DISTANCE", group: "Waypoint",
+			view(s) {
+				const g = followed(s);
+				if (!g) return { ...none, value: "DISTANCE" };
+				return { label: "DISTANCE", value: g.km != null ? distanceText(g.km) : "–", sub: g.mode === "elsewhere" ? whereLine(g) : undefined, tone: g.arrived ? "ok" : g.km != null ? "info" : "off" };
+			},
+		},
+		{
+			id: "wp.eta", label: "ETA", group: "Waypoint", hint: "Time to the waypoint at your speed now.",
+			view(s) {
+				const g = followed(s);
+				const v = s.flight.speed;
+				if (!g || g.km == null || !s.ship || v < 1) return { label: "ETA", value: "–", tone: "off" };
+				const sec = Math.round((g.km * 1000) / v);
+				const txt = sec >= 3600 ? `${Math.floor(sec / 3600)}:${String(Math.floor((sec % 3600) / 60)).padStart(2, "0")} h` : `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
+				return { label: "ETA", value: txt, sub: `at ${Math.round(v)} m/s`, tone: "info" };
+			},
+		},
+		{
+			id: "wp.heading", label: "HEADING", group: "Waypoint", hint: "Your heading and the waypoint's bearing.",
+			view(s) {
+				const g = followed(s);
+				const deg = (d: number) => `${String(Math.round(d) % 360).padStart(3, "0")}°`;
+				if (!g || g.heading == null) return { label: "HEADING", value: "–", tone: "off" };
+				return { label: "HEADING", value: deg(g.heading), sub: g.bearing != null ? `target ${deg(g.bearing)}` : undefined, tone: "info" };
+			},
+		},
+		{
+			id: "wp.qt", label: "QT POINT", group: "Waypoint", hint: "The quantum travel point nearest the waypoint.",
+			view(s) {
+				const g = followed(s);
+				if (!g?.target.qt_name) return { label: "QT POINT", value: "–", tone: "off" };
+				return { label: "QT POINT", value: short(g.target.qt_name.toUpperCase(), 18), sub: g.mode === "elsewhere" ? "jump here first" : "you are there", tone: g.mode === "elsewhere" ? "warn" : "info" };
+			},
+		},
+		{
+			id: "wp.altitude", label: "ALTITUDE", group: "Waypoint", hint: "Your height above the ground; waypoints are on the ground.",
+			view(s) {
+				const g = followed(s);
+				const alt = s.flight.radarAlt;
+				if (!g || g.mode !== "body" || alt == null) return { label: "ALTITUDE", value: "–", tone: "off" };
+				const m = Math.round(alt);
+				return { label: "ALTITUDE", value: m >= 1000 ? `▼ ${(m / 1000).toFixed(1)} km` : `▼ ${m} m`, sub: "to the ground", tone: g.km != null && g.km < 5 && m > 500 ? "warn" : "info" };
+			},
+		},
+		{
+			id: "wp.follow", label: "FOLLOW", group: "Waypoint", hint: "Press to start or stop the arrows.",
+			view: () => ({ label: "", value: "FOLLOW", sub: navState.follow ? "on · press to stop" : "off · press to start", tone: navState.follow ? "ok" : "off" }),
+			press: () => {
+				navState.follow = !navState.follow;
+			},
+		},
+		{
+			id: "wp.filter", label: "LIST FILTER", group: "Waypoint list", hint: "Press: all, waypoints only, bookmarks only.",
+			view: () => ({ label: "", value: "SHOW", sub: navState.filter.toUpperCase(), tone: "info" }),
+			press: () => {
+				navState.filter = navState.filter === "all" ? "waypoints" : navState.filter === "waypoints" ? "bookmarks" : "all";
+				navState.page = 0;
+			},
+		},
+		{
+			id: "wp.sort", label: "LIST SORT", group: "Waypoint list", hint: "Press: nearest first or newest first.",
+			view: () => ({ label: "", value: "SORT", sub: navState.sort.toUpperCase(), tone: "info" }),
+			press: () => {
+				navState.sort = navState.sort === "nearest" ? "newest" : "nearest";
+			},
+		},
+		{
+			id: "wp.listprev", label: "LIST ‹ PAGE", group: "Waypoint list",
+			view(s) {
+				const pages = Math.max(1, Math.ceil(navState.list(s.nav.targets, s.nav.where, s.flight.heading).length / LIST_SIZE));
+				return { label: "", value: "‹ LIST", sub: `${Math.min(navState.page, pages - 1) + 1} / ${pages}`, tone: navState.page > 0 ? "info" : "off" };
+			},
+			press: () => {
+				navState.page = Math.max(0, navState.page - 1);
+			},
+		},
+		{
+			id: "wp.listnext", label: "LIST PAGE ›", group: "Waypoint list",
+			view(s) {
+				const pages = Math.max(1, Math.ceil(navState.list(s.nav.targets, s.nav.where, s.flight.heading).length / LIST_SIZE));
+				return { label: "", value: "LIST ›", sub: `${Math.min(navState.page, pages - 1) + 1} / ${pages}`, tone: navState.page < pages - 1 ? "info" : "off" };
+			},
+			press: (s) => {
+				const pages = Math.max(1, Math.ceil(navState.list(s.nav.targets, s.nav.where, s.flight.heading).length / LIST_SIZE));
+				navState.page = Math.min(pages - 1, navState.page + 1);
+			},
+		},
+		...Array.from({ length: LIST_SIZE }, (_, i): StatusItem => ({
+			id: `wp.list.${i + 1}`, label: `LIST ${i + 1}`, group: "Waypoint list", hint: "One waypoint or bookmark; press to follow it.",
+			view(s) {
+				const g = navState.list(s.nav.targets, s.nav.where, s.flight.heading)[navState.page * LIST_SIZE + i];
+				if (!g) return { label: "", value: "", tone: "none" };
+				const t = g.target;
+				const arrow = g.turn != null && g.mode === "body" ? ` ${ARROWS[dirOf(g.turn)]}` : "";
+				const cur = navState.current(s.nav.targets);
+				return { label: KIND_LABEL[t.kind], value: short(t.name.toUpperCase(), 18), sub: g.mode === "body" || g.mode === "space" ? `${g.km != null ? distanceText(g.km) : "here"}${arrow}` : whereLine(g), tone: "info", colors: KIND_COLORS[t.kind], selected: cur?.id === t.id };
+			},
+			press(s) {
+				const g = navState.list(s.nav.targets, s.nav.where, s.flight.heading)[navState.page * LIST_SIZE + i];
+				if (g) {
+					navState.selected = g.target.id;
+					navState.follow = true;
+				}
+			},
+		})),
+	];
+}
+
+const BAR_GROUPS: [id: string, label: string, power: keyof GameState["power"]][] = [
+	["engines", "ENGINES", "engines"], ["weapons", "WEAPONS", "weapons"], ["shields", "SHIELDS", "shield_generators"], ["coolers", "COOLERS", "coolers"],
+	["quantum", "QUANTUM", "engines"], ["radar", "RADAR", "sensors"], ["life_support", "LIFE SUPP.", "life_support"], ["gravity", "GRAVITY", "gravity_generators"],
+];
+
+function BAR_STATUS(): StatusItem[] {
+	const noBars = (label: string): KeyView => ({ label: "", value: label, sub: "no ship data", tone: "off" });
+	return [
+		{
+			id: "bars.supply", label: "SUPPLY", group: "Power bars", hint: "Bars the ship's power plants give (stock fit, from 7Net).",
+			view(s) {
+				if (!s.ship) return noShip("SUPPLY");
+				if (!s.bars?.supply) return noBars("SUPPLY");
+				const on = s.power.powerplants === "on";
+				return { label: "SUPPLY", value: String(s.bars.supply), sub: on ? "bars" : "power plants off", tone: on ? "ok" : s.power.powerplants === "offline" ? "alarm" : "off" };
+			},
+		},
+		{
+			id: "bars.demand", label: "DEMAND", group: "Power bars", hint: "Most bars the groups can take together; amber when more than the supply.",
+			view(s) {
+				if (!s.ship) return noShip("DEMAND");
+				if (!s.bars) return noBars("DEMAND");
+				const total = Object.values(s.bars.max).reduce((a, n) => a + n, 0);
+				const over = s.bars.supply != null && total > s.bars.supply;
+				return { label: "DEMAND", value: String(total), sub: over ? "more than supply" : "max if all on", tone: over ? "warn" : "ok" };
+			},
+		},
+		...[0, 1, 2, 3].map((i): StatusItem => ({
+			id: `bars.plant.${i + 1}`, label: `POWER PLANT ${i + 1}`, group: "Power bars",
+			view(s) {
+				const p = s.bars?.plants[i];
+				if (!s.ship || !p) return { label: "", value: "", tone: "none" };
+				const st = s.power.powerplants;
+				return { label: p.size ? `S${p.size}` : "", value: `PWR PLANT ${i + 1}`, sub: `${st === "offline" ? "OFFLINE" : st === "on" ? "ON" : "OFF"} · ${p.bars ?? "?"} bars`, segs: p.bars ? { n: st === "on" ? p.bars : 0, max: p.bars } : undefined, tone: st === "on" ? "ok" : st === "offline" ? "alarm" : "off", flash: st === "offline" };
+			},
+		})),
+		...BAR_GROUPS.map(([id, label, pk]): StatusItem => ({
+			id: `bars.${id}`, label, group: "Power bars", hint: "Most bars this group can take (stock fit), and whether it is on. Where the pips are set is not in the telemetry.",
+			view(s) {
+				if (!s.ship) return noShip(label);
+				const max = s.bars?.max[id];
+				if (!max) return noBars(label);
+				const st = id === "quantum" ? "on" : s.power[pk];
+				return { label: "", value: label, sub: `${st === "offline" ? "OFFLINE" : st === "on" ? "max" : "OFF ·"} ${max}`, segs: { n: st === "on" ? max : 0, max }, tone: st === "on" ? "ok" : st === "offline" ? "alarm" : "off", flash: st === "offline" };
+			},
+		})),
+	];
+}
+
+function dist(m: number): string {
+	const a = Math.abs(m);
+	if (a >= 1e6) return `${(m / 1e6).toFixed(1)} Mm`;
+	if (a >= 1000) return `${(m / 1000).toFixed(1)} km`;
+	return `${Math.round(m)} m`;
+}
+
 export const STATUS: StatusItem[] = [
 	{
 		id: "ship", label: "SHIP", group: "Ship",
@@ -123,7 +563,7 @@ export const STATUS: StatusItem[] = [
 			if (!s.ship) return { label: s.channel ?? "GAME", value: s.locomotion === "eva" ? "EVA" : "ON FOOT", sub: "no ship", tone: "off" };
 			const role = s.role ? s.role.toUpperCase() : "";
 			const aboard = s.crew ? `${s.crew.aboard} aboard` : "";
-			return { label: s.ship.maker || "SHIP", value: s.ship.display, sub: [s.master, role, aboard].filter(Boolean).join(" · "), tone: s.crew?.parked ? "off" : "on" };
+			return { label: s.ship.maker || "SHIP", value: s.ship.display, sub: [s.master, role, aboard].filter(Boolean).join(" · "), tone: s.crew?.parked ? "off" : "info" };
 		},
 	},
 	{
@@ -133,7 +573,7 @@ export const STATUS: StatusItem[] = [
 			if (lp) return lp;
 			if (!s.pcLinked) return { label: "CREW", value: "LINK PC", sub: "in 7Hills Link", tone: "warn" };
 			if (!s.crew) return { label: "CREW", value: "SOLO", sub: "no party ship", tone: "off" };
-			return { label: "CREW", value: `${s.crew.aboard} ABOARD`, sub: s.crew.party, tone: s.crew.parked ? "off" : "on" };
+			return { label: "CREW", value: `${s.crew.aboard} ABOARD`, sub: s.crew.party, tone: s.crew.parked ? "off" : "info" };
 		},
 	},
 	{
@@ -141,7 +581,7 @@ export const STATUS: StatusItem[] = [
 		view(s) {
 			if (!s.ship) return noShip("MODE");
 			if (!s.master) return noData("MODE");
-			return { label: "MODE", value: s.master, sub: s.master === "SCM" ? "shields on" : s.master === "NAV" ? "shields off" : "", tone: s.master === "SCM" ? "on" : s.master === "STEALTH" ? "plan" : "warn" };
+			return { label: "MODE", value: s.master, sub: s.master === "SCM" ? "shields on" : s.master === "NAV" ? "shields off" : "", tone: s.master === "STEALTH" ? "plan" : "info" };
 		},
 	},
 	{
@@ -240,7 +680,7 @@ export const STATUS: StatusItem[] = [
 	},
 	{
 		id: "speed", label: "SPEED", group: "Flight",
-		view: (s) => (s.ship ? { label: "SPEED", value: String(Math.round(s.flight.speed)), sub: "m/s", tone: "on" } : noShip("SPEED")),
+		view: (s) => (s.ship ? { label: "SPEED", value: String(Math.round(s.flight.speed)), sub: "m/s", tone: "info" } : noShip("SPEED")),
 	},
 	{
 		id: "gear.state", label: "GEAR", group: "Flight",
@@ -282,6 +722,9 @@ export const STATUS: StatusItem[] = [
 		id: "state", label: "STATE", group: "Body",
 		view: (s) => ({ label: "STATE", value: s.live ? s.locomotion.replace("_", " ").toUpperCase() : "NO GAME", tone: s.live ? "on" : "off" }),
 	},
+	...MORE_STATUS(),
+	...NAV_STATUS(),
+	...BAR_STATUS(),
 ];
 
 const sw = (id: string, label: string, group: string, read: SwitchItem["read"], on: string, off: string, onText = "ON", offText = "OFF"): SwitchItem => ({ id, label, group, read, on, off, onText, offText, needsShip: true });
@@ -297,6 +740,8 @@ export const SWITCHES: SwitchItem[] = [
 	sw("power", "POWER", "Power", (s) => s.power.powerplants !== "off", "v_power_set_on", "v_power_set_off"),
 	sw("shields", "SHIELDS", "Power", (s) => s.power.shield_generators !== "off", "v_power_set_shields_on", "v_power_set_shields_off"),
 	sw("weapons", "WEAPONS", "Power", (s) => s.power.weapons !== "off", "v_power_set_weapons_on", "v_power_set_weapons_off"),
+	sw("esp", "ESP", "Flight", (s) => s.flight.esp, "v_ifcs_toggle_esp", "v_ifcs_toggle_esp"),
+	sw("doorlock", "DOOR LOCK", "Ship", (s) => (s.doors ? s.doors.locked : null), "v_lock_all_doors", "v_unlock_all_doors", "LOCKED", "OPEN"),
 	sw("thrusters", "THRUSTERS", "Power", (s) => s.power.engines !== "off", "v_power_set_thrusters_on", "v_power_set_thrusters_off"),
 	sw("lights", "LIGHTS", "Ship", (s) => s.shipLights, "v_lights_on", "v_lights_off"),
 	sw("doors", "DOORS", "Ship", (s) => (s.doors ? s.doors.locked : null), "v_lock_all_doors", "v_unlock_all_doors", "LOCKED", "UNLOCKED"),

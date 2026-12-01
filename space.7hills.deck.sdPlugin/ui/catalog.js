@@ -321,6 +321,441 @@ window.DECK_CATALOG = {
    "id": "state",
    "label": "STATE",
    "group": "Body"
+  },
+  {
+   "id": "page",
+   "label": "PAGE TILE",
+   "group": "Page",
+   "hint": "Names the page. Write the name and the page number in the box below, e.g. ENGINEERING 1/7. Shows faults from the other pages."
+  },
+  {
+   "id": "shiphealth",
+   "label": "SHIP HEALTH",
+   "group": "Ship",
+   "hint": "Hull, shields and the warning lights in one key: OK, WARN or CRIT."
+  },
+  {
+   "id": "systems",
+   "label": "SYSTEMS",
+   "group": "Systems (damage lights)",
+   "hint": "How many of the seven system lights show damage, and which."
+  },
+  {
+   "id": "prox",
+   "label": "PROX",
+   "group": "Combat",
+   "hint": "The proximity (collision) warning light."
+  },
+  {
+   "id": "threat",
+   "label": "THREAT",
+   "group": "Combat",
+   "hint": "Missile, hits and collision warning in one key."
+  },
+  {
+   "id": "lasthit",
+   "label": "LAST HIT",
+   "group": "Combat",
+   "hint": "Which side took the last hit and how long ago (sides on four-face ships only)."
+  },
+  {
+   "id": "cm",
+   "label": "CM",
+   "group": "Combat",
+   "hint": "Countermeasures: chaff / flares."
+  },
+  {
+   "id": "power.count",
+   "label": "POWER x/9",
+   "group": "Power",
+   "hint": "How many of the nine power groups are on; red when one was knocked out."
+  },
+  {
+   "id": "gmeter",
+   "label": "G-METER",
+   "group": "Flight",
+   "hint": "G-force now against the ship's limit (5.0)."
+  },
+  {
+   "id": "doors",
+   "label": "DOORS",
+   "group": "Ship"
+  },
+  {
+   "id": "preset",
+   "label": "PRESET",
+   "group": "Guns",
+   "hint": "Active weapon preset of your seat (5.0)."
+  },
+  {
+   "id": "gimbals",
+   "label": "GIMBALS",
+   "group": "Guns"
+  },
+  {
+   "id": "esp",
+   "label": "ESP",
+   "group": "Flight"
+  },
+  {
+   "id": "cruise",
+   "label": "CRUISE",
+   "group": "Flight"
+  },
+  {
+   "id": "speedlimit",
+   "label": "SPEED LIMIT",
+   "group": "Flight"
+  },
+  {
+   "id": "altitude",
+   "label": "ALTITUDE",
+   "group": "Flight"
+  },
+  {
+   "id": "radaralt",
+   "label": "RADAR ALT",
+   "group": "Flight",
+   "hint": "Height above the ground."
+  },
+  {
+   "id": "vspeed",
+   "label": "V-SPEED",
+   "group": "Flight"
+  },
+  {
+   "id": "heading",
+   "label": "HEADING",
+   "group": "Flight"
+  },
+  {
+   "id": "shield.front",
+   "label": "FRONT",
+   "group": "Shields",
+   "hint": "One shield side on ships with four faces. Which game face is which side is still to be checked in game."
+  },
+  {
+   "id": "shield.rear",
+   "label": "REAR",
+   "group": "Shields",
+   "hint": "One shield side on ships with four faces. Which game face is which side is still to be checked in game."
+  },
+  {
+   "id": "shield.left",
+   "label": "LEFT",
+   "group": "Shields",
+   "hint": "One shield side on ships with four faces. Which game face is which side is still to be checked in game."
+  },
+  {
+   "id": "shield.right",
+   "label": "RIGHT",
+   "group": "Shields",
+   "hint": "One shield side on ships with four faces. Which game face is which side is still to be checked in game."
+  },
+  {
+   "id": "wp.center",
+   "label": "WAYPOINT CENTER",
+   "group": "Waypoint",
+   "hint": "The middle of the arrows: distance to the followed waypoint."
+  },
+  {
+   "id": "wp.dir.n",
+   "label": "ARROW N",
+   "group": "Waypoint",
+   "hint": "One of the eight arrows around the center: lights when that is the way to turn."
+  },
+  {
+   "id": "wp.dir.ne",
+   "label": "ARROW NE",
+   "group": "Waypoint",
+   "hint": "One of the eight arrows around the center: lights when that is the way to turn."
+  },
+  {
+   "id": "wp.dir.e",
+   "label": "ARROW E",
+   "group": "Waypoint",
+   "hint": "One of the eight arrows around the center: lights when that is the way to turn."
+  },
+  {
+   "id": "wp.dir.se",
+   "label": "ARROW SE",
+   "group": "Waypoint",
+   "hint": "One of the eight arrows around the center: lights when that is the way to turn."
+  },
+  {
+   "id": "wp.dir.s",
+   "label": "ARROW S",
+   "group": "Waypoint",
+   "hint": "One of the eight arrows around the center: lights when that is the way to turn."
+  },
+  {
+   "id": "wp.dir.sw",
+   "label": "ARROW SW",
+   "group": "Waypoint",
+   "hint": "One of the eight arrows around the center: lights when that is the way to turn."
+  },
+  {
+   "id": "wp.dir.w",
+   "label": "ARROW W",
+   "group": "Waypoint",
+   "hint": "One of the eight arrows around the center: lights when that is the way to turn."
+  },
+  {
+   "id": "wp.dir.nw",
+   "label": "ARROW NW",
+   "group": "Waypoint",
+   "hint": "One of the eight arrows around the center: lights when that is the way to turn."
+  },
+  {
+   "id": "wp.name",
+   "label": "WAYPOINT",
+   "group": "Waypoint",
+   "hint": "The waypoint you follow, and where it comes from."
+  },
+  {
+   "id": "wp.prev",
+   "label": "‹ PREV",
+   "group": "Waypoint",
+   "hint": "Follow the previous waypoint."
+  },
+  {
+   "id": "wp.next",
+   "label": "NEXT ›",
+   "group": "Waypoint",
+   "hint": "Follow the next waypoint."
+  },
+  {
+   "id": "wp.distance",
+   "label": "DISTANCE",
+   "group": "Waypoint"
+  },
+  {
+   "id": "wp.eta",
+   "label": "ETA",
+   "group": "Waypoint",
+   "hint": "Time to the waypoint at your speed now."
+  },
+  {
+   "id": "wp.heading",
+   "label": "HEADING",
+   "group": "Waypoint",
+   "hint": "Your heading and the waypoint's bearing."
+  },
+  {
+   "id": "wp.qt",
+   "label": "QT POINT",
+   "group": "Waypoint",
+   "hint": "The quantum travel point nearest the waypoint."
+  },
+  {
+   "id": "wp.altitude",
+   "label": "ALTITUDE",
+   "group": "Waypoint",
+   "hint": "Your height above the ground; waypoints are on the ground."
+  },
+  {
+   "id": "wp.follow",
+   "label": "FOLLOW",
+   "group": "Waypoint",
+   "hint": "Press to start or stop the arrows."
+  },
+  {
+   "id": "wp.filter",
+   "label": "LIST FILTER",
+   "group": "Waypoint list",
+   "hint": "Press: all, waypoints only, bookmarks only."
+  },
+  {
+   "id": "wp.sort",
+   "label": "LIST SORT",
+   "group": "Waypoint list",
+   "hint": "Press: nearest first or newest first."
+  },
+  {
+   "id": "wp.listprev",
+   "label": "LIST ‹ PAGE",
+   "group": "Waypoint list"
+  },
+  {
+   "id": "wp.listnext",
+   "label": "LIST PAGE ›",
+   "group": "Waypoint list"
+  },
+  {
+   "id": "wp.list.1",
+   "label": "LIST 1",
+   "group": "Waypoint list",
+   "hint": "One waypoint or bookmark; press to follow it."
+  },
+  {
+   "id": "wp.list.2",
+   "label": "LIST 2",
+   "group": "Waypoint list",
+   "hint": "One waypoint or bookmark; press to follow it."
+  },
+  {
+   "id": "wp.list.3",
+   "label": "LIST 3",
+   "group": "Waypoint list",
+   "hint": "One waypoint or bookmark; press to follow it."
+  },
+  {
+   "id": "wp.list.4",
+   "label": "LIST 4",
+   "group": "Waypoint list",
+   "hint": "One waypoint or bookmark; press to follow it."
+  },
+  {
+   "id": "wp.list.5",
+   "label": "LIST 5",
+   "group": "Waypoint list",
+   "hint": "One waypoint or bookmark; press to follow it."
+  },
+  {
+   "id": "wp.list.6",
+   "label": "LIST 6",
+   "group": "Waypoint list",
+   "hint": "One waypoint or bookmark; press to follow it."
+  },
+  {
+   "id": "wp.list.7",
+   "label": "LIST 7",
+   "group": "Waypoint list",
+   "hint": "One waypoint or bookmark; press to follow it."
+  },
+  {
+   "id": "wp.list.8",
+   "label": "LIST 8",
+   "group": "Waypoint list",
+   "hint": "One waypoint or bookmark; press to follow it."
+  },
+  {
+   "id": "wp.list.9",
+   "label": "LIST 9",
+   "group": "Waypoint list",
+   "hint": "One waypoint or bookmark; press to follow it."
+  },
+  {
+   "id": "wp.list.10",
+   "label": "LIST 10",
+   "group": "Waypoint list",
+   "hint": "One waypoint or bookmark; press to follow it."
+  },
+  {
+   "id": "wp.list.11",
+   "label": "LIST 11",
+   "group": "Waypoint list",
+   "hint": "One waypoint or bookmark; press to follow it."
+  },
+  {
+   "id": "wp.list.12",
+   "label": "LIST 12",
+   "group": "Waypoint list",
+   "hint": "One waypoint or bookmark; press to follow it."
+  },
+  {
+   "id": "wp.list.13",
+   "label": "LIST 13",
+   "group": "Waypoint list",
+   "hint": "One waypoint or bookmark; press to follow it."
+  },
+  {
+   "id": "wp.list.14",
+   "label": "LIST 14",
+   "group": "Waypoint list",
+   "hint": "One waypoint or bookmark; press to follow it."
+  },
+  {
+   "id": "wp.list.15",
+   "label": "LIST 15",
+   "group": "Waypoint list",
+   "hint": "One waypoint or bookmark; press to follow it."
+  },
+  {
+   "id": "wp.list.16",
+   "label": "LIST 16",
+   "group": "Waypoint list",
+   "hint": "One waypoint or bookmark; press to follow it."
+  },
+  {
+   "id": "bars.supply",
+   "label": "SUPPLY",
+   "group": "Power bars",
+   "hint": "Bars the ship's power plants give (stock fit, from 7Net)."
+  },
+  {
+   "id": "bars.demand",
+   "label": "DEMAND",
+   "group": "Power bars",
+   "hint": "Most bars the groups can take together; amber when more than the supply."
+  },
+  {
+   "id": "bars.plant.1",
+   "label": "POWER PLANT 1",
+   "group": "Power bars"
+  },
+  {
+   "id": "bars.plant.2",
+   "label": "POWER PLANT 2",
+   "group": "Power bars"
+  },
+  {
+   "id": "bars.plant.3",
+   "label": "POWER PLANT 3",
+   "group": "Power bars"
+  },
+  {
+   "id": "bars.plant.4",
+   "label": "POWER PLANT 4",
+   "group": "Power bars"
+  },
+  {
+   "id": "bars.engines",
+   "label": "ENGINES",
+   "group": "Power bars",
+   "hint": "Most bars this group can take (stock fit), and whether it is on. Where the pips are set is not in the telemetry."
+  },
+  {
+   "id": "bars.weapons",
+   "label": "WEAPONS",
+   "group": "Power bars",
+   "hint": "Most bars this group can take (stock fit), and whether it is on. Where the pips are set is not in the telemetry."
+  },
+  {
+   "id": "bars.shields",
+   "label": "SHIELDS",
+   "group": "Power bars",
+   "hint": "Most bars this group can take (stock fit), and whether it is on. Where the pips are set is not in the telemetry."
+  },
+  {
+   "id": "bars.coolers",
+   "label": "COOLERS",
+   "group": "Power bars",
+   "hint": "Most bars this group can take (stock fit), and whether it is on. Where the pips are set is not in the telemetry."
+  },
+  {
+   "id": "bars.quantum",
+   "label": "QUANTUM",
+   "group": "Power bars",
+   "hint": "Most bars this group can take (stock fit), and whether it is on. Where the pips are set is not in the telemetry."
+  },
+  {
+   "id": "bars.radar",
+   "label": "RADAR",
+   "group": "Power bars",
+   "hint": "Most bars this group can take (stock fit), and whether it is on. Where the pips are set is not in the telemetry."
+  },
+  {
+   "id": "bars.life_support",
+   "label": "LIFE SUPP.",
+   "group": "Power bars",
+   "hint": "Most bars this group can take (stock fit), and whether it is on. Where the pips are set is not in the telemetry."
+  },
+  {
+   "id": "bars.gravity",
+   "label": "GRAVITY",
+   "group": "Power bars",
+   "hint": "Most bars this group can take (stock fit), and whether it is on. Where the pips are set is not in the telemetry."
   }
  ],
  "switch": [
@@ -373,6 +808,16 @@ window.DECK_CATALOG = {
    "id": "weapons",
    "label": "WEAPONS",
    "group": "Power"
+  },
+  {
+   "id": "esp",
+   "label": "ESP",
+   "group": "Flight"
+  },
+  {
+   "id": "doorlock",
+   "label": "DOOR LOCK",
+   "group": "Ship"
   },
   {
    "id": "thrusters",

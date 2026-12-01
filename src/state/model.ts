@@ -10,7 +10,7 @@
  *  - the shield face that dropped most in the last 5 s is the side taking fire.
  */
 import type { Frame } from "../game/client.js";
-import type { PartyView } from "../link/feed.js";
+import type { DeckPower, NavTarget, PartyView, Where } from "../link/feed.js";
 import { crewOf, shipToVehicleState, weaponsFrame, type CrewInfo } from "./crew.js";
 
 export type Level = "ok" | "off" | "minor" | "major";
@@ -44,6 +44,10 @@ export type GameState = {
 	faces: number[];
 	hull: number | null;
 	hitFace: number | null;
+	/** Seconds since the last hit (HIT light, shields or hull dropping), null when none this ship. */
+	lastHitS: number | null;
+	/** The face that took the last hit, kept after the 5 s window. */
+	lastHitFace: number | null;
 	systems: Record<SystemKey, SystemState>;
 	lights: Record<SystemKey | "prox" | "hit" | "misl", Light>;
 	power: Record<PowerKey, PowerState>;
@@ -63,7 +67,23 @@ export type GameState = {
 		qt: number | null;
 		boost: number | null;
 		boostCritical: boolean;
+		g: number | null;
+		gMax: number | null;
+		esp: boolean;
+		cruise: boolean;
+		speedLimit: boolean;
+		altitude: number | null;
+		radarAlt: number | null;
+		vspeed: number | null;
+		heading: number | null;
 	};
+	/** Waypoints and bookmarks (7Net) and where the member is (7Hills Link), set by the hub. */
+	nav: { targets: NavTarget[]; where: Where | null };
+	/** Power bars of the ship from 7Net's game data, set by the hub. */
+	bars: DeckPower | null;
+	/** Weapon preset of the seat (5.0). */
+	preset: { index: number; name: string } | null;
+	gimbalsLocked: boolean | null;
 	shipLights: boolean;
 	doors: { locked: boolean; open: boolean } | null;
 	/** The ship from the party view (7Net through 7Hills Link); null when not in a party aboard a ship. */
@@ -143,6 +163,7 @@ export class Tracker {
 	private vehicle = "";
 	private seat = "";
 	private lastHitAt = -Infinity;
+	private lastHitFace: number | null = null;
 	private prevPower: Partial<Record<PowerKey, boolean>> = {};
 	private offline = new Set<PowerKey>();
 	private gunsSeen = new Map<string, { label: string; size: string; maker: string; order: number }>();
@@ -165,8 +186,10 @@ export class Tracker {
 		const power = Object.fromEntries(POWER.map((k) => [k, "off"])) as Record<PowerKey, PowerState>;
 		return {
 			live: false, link: "connected", pcLinked: true, channel, locomotion: "unknown", role: null, ship: null, master: null, spooled: false,
-			shield: null, faces: [], hull: null, hitFace: null, systems: sys, lights, power, guns: [], chaff: null, flares: null,
-			flight: { gear: null, vtol: null, landed: false, coupled: false, gsafe: false, prox: false, lightAmp: false, speed: 0, h2: null, qt: null, boost: null, boostCritical: false },
+			shield: null, faces: [], hull: null, hitFace: null, lastHitS: null, lastHitFace: null, systems: sys, lights, power, guns: [], chaff: null, flares: null,
+			flight: { gear: null, vtol: null, landed: false, coupled: false, gsafe: false, prox: false, lightAmp: false, speed: 0, h2: null, qt: null, boost: null, boostCritical: false,
+				g: null, gMax: null, esp: false, cruise: false, speedLimit: false, altitude: null, radarAlt: null, vspeed: null, heading: null },
+			preset: null, gimbalsLocked: null, nav: { targets: [], where: null }, bars: null,
 			shipLights: false, doors: null, body: null, crew: null, shipVia: null,
 		};
 	}
@@ -179,6 +202,7 @@ export class Tracker {
 		this.notReadySince.clear();
 		this.faceHistory = [];
 		this.lastHitAt = -Infinity;
+		this.lastHitFace = null;
 		this.prevShield = 0;
 		this.prevHull = 0;
 		this.crewSeen.clear();
@@ -285,7 +309,10 @@ export class Tracker {
 					}
 				});
 				st.hitFace = best >= 0 ? best : null;
+				if (st.hitFace != null) this.lastHitFace = st.hitFace;
 			}
+			st.lastHitS = Number.isFinite(this.lastHitAt) ? Math.max(0, Math.round((now - this.lastHitAt) / 1000)) : null;
+			st.lastHitFace = this.lastHitFace;
 
 			const fl = vs.flight ?? {};
 			const fs = fl.state ?? {};
@@ -298,6 +325,10 @@ export class Tracker {
 				h2: ins.hydrogen_fuel != null || this.opts.hasHull ? fraction(ins.hydrogen_fuel) : null,
 				qt: ins.quantum_fuel != null || this.opts.hasHull ? fraction(ins.quantum_fuel) : null,
 				boost: ins.boost ? fraction(ins.boost.reserves) : 0, boostCritical: Boolean(ins.boost?.critical),
+				g: ins.g_meter ? num(ins.g_meter.current) : null, gMax: ins.g_meter && num(ins.g_meter.max) > 0 ? num(ins.g_meter.max) : null,
+				esp: Boolean(set.ifcs_esp?.active), cruise: Boolean(set.ifcs_cruise_mode?.active), speedLimit: Boolean(set.ifcs_speed_limiter?.active),
+				altitude: ins.altitude != null ? num(ins.altitude) : null, radarAlt: ins.radar_altitude != null ? num(ins.radar_altitude) : null,
+				vspeed: ins.vertical_speed_indicator != null ? num(ins.vertical_speed_indicator) : null, heading: ins.heading != null ? num(ins.heading) : null,
 			};
 			st.shipLights = Boolean(vs.lights_enabled);
 			const doors = vs.doors ?? {};
@@ -348,6 +379,12 @@ export class Tracker {
 				}
 				this.crewSeen.set(station.userId, seen);
 			}
+		}
+
+		if (frame.weapons) {
+			const w = frame.weapons;
+			if (w.preset_name != null || w.preset_index != null) st.preset = { index: num(w.preset_index), name: String(w.preset_name ?? "") };
+			if (w.settings) st.gimbalsLocked = Boolean(w.settings.gimbals_locked);
 		}
 
 		const cms: any[] = frame.weapons?.countermeasures ?? [];

@@ -68,13 +68,13 @@ test("a system that loses power right after a hit is OFFLINE, one switched off i
 	// Hit, and the shield generator drops.
 	const hit = frame({ vehicle: { annunciators: { hit: `${PFX}MAJOR_ON`, shld: `${PFX}MAJOR_FLASHING` }, power: { powerplants: true, engines: true, weapons: true, coolers: true, shield_emitters: true } } });
 	t.update(hit, 1000, true, "PTU");
-	assert.equal(view(t, "power.shield_generators").value, "OFFLINE");
-	assert.equal(view(t, "system.shld").value, "CRITICAL");
+	assert.match(view(t, "power.shield_generators").sub ?? "", /^OFFLINE/);
+	assert.match(view(t, "system.shld").sub ?? "", /^CRITICAL/);
 	// Much later, the pilot switches weapons off by hand: just OFF.
 	const calm = frame({ vehicle: { power: { powerplants: true, engines: true, coolers: true, shield_emitters: true } } });
 	t.update(calm, 20000, true, "PTU");
-	assert.equal(view(t, "power.weapons").value, "OFF");
-	assert.equal(view(t, "power.shield_generators").value, "OFFLINE", "stays offline until it comes back");
+	assert.match(view(t, "power.weapons").sub ?? "", /^OFF$/);
+	assert.match(view(t, "power.shield_generators").sub ?? "", /^OFFLINE/, "stays offline until it comes back");
 });
 
 test("guns: INOP after 3 s not ready, LOST when gone", () => {
@@ -82,11 +82,11 @@ test("guns: INOP after 3 s not ready, LOST when gone", () => {
 	t.update(frame(), 0, true, "PTU");
 	const notReady = { weapons: [{ name: "KLWE_LaserRepeater_S3_111", is_powered: true, ready_to_fire: false }, { name: "BEHR_BallisticGatling_S3_222", is_powered: true, ready_to_fire: true }] };
 	t.update(frame({ weapons: notReady }), 1000, true, "PTU");
-	assert.equal(view(t, "gun.1").value, "READY", "short recharge is not INOP");
+	assert.match(view(t, "gun.1").sub ?? "", /^READY/, "short recharge is not INOP");
 	t.update(frame({ weapons: notReady }), 4500, true, "PTU");
-	assert.equal(view(t, "gun.1").value, "INOP");
+	assert.match(view(t, "gun.1").sub ?? "", /^INOP/);
 	t.update(frame({ weapons: { weapons: [{ name: "KLWE_LaserRepeater_S3_111", is_powered: true, ready_to_fire: true }] } }), 5000, true, "PTU");
-	assert.equal(view(t, "gun.2").value, "LOST");
+	assert.match(view(t, "gun.2").sub ?? "", /^LOST/);
 	assert.equal(view(t, "gun.2").label, "S3 GATLING");
 });
 

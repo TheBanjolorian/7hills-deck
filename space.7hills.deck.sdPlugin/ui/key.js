@@ -10,6 +10,7 @@
 	const sel = document.getElementById("item");
 	const custom = document.getElementById("custom");
 	const customRow = document.getElementById("customRow");
+	const customLabel = document.getElementById("customLabel");
 	const hint = document.getElementById("hint");
 	const saved = document.getElementById("saved");
 	const conn = document.getElementById("conn");
@@ -61,7 +62,10 @@
 	function show() {
 		const it = list.find((x) => x.id === sel.value);
 		hint.textContent = (it && it.hint) || "";
-		customRow.classList.toggle("hidden", sel.value !== "custom");
+		const isPage = sel.value === "page";
+		customRow.classList.toggle("hidden", sel.value !== "custom" && !isPage);
+		customLabel.textContent = isPage ? "Page name and number" : "Game action name";
+		custom.placeholder = isPage ? "ENGINEERING 1/7" : "v_lights_on";
 		saved.textContent = lastSendFailed ? "NOT sent: no connection to Stream Deck" : settings.item ? "Saved: " + labelOf(settings.item) : "Nothing saved yet";
 	}
 

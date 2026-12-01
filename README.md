@@ -24,6 +24,32 @@ Stream Deck and restart the game once. Until then those keys say **ACTIONS OFF**
 | Ship switch | NAV/SCM, gear, decoupled, VTOL, G-safe, prox assist, power, shields, weapons, thrusters, lights, doors locked/open, ports, night vision. Shows the game's state; a press sends the opposite as an absolute command, never a blind toggle. |
 | Game action | Quantum, ATC, docking, ping (hold), hail, seat modes (scan, mining, salvage…), remote turrets, mobiGlas, starmap, flashlight, visor wipe, emotes, eject / emergency exit / self destruct (hold to confirm), or any action name the game lists. |
 
+Since 0.3.0 a state key carries the part's name as its big text and its state as its color:
+green good, amber damaged or low, red critical, knocked out or alarm, gray off. Info keys (ship,
+crew, speed, waypoints) are dark blue.
+
+## The 7Hills Engineering profile
+
+Seven pages for a Stream Deck XL, offered by Stream Deck when the plugin is installed (or
+double-click `7Hills Engineering.streamDeckProfile` from the release). Each page starts with a
+page tile that names it, shows which page of seven it is, and turns red when something on
+another page needs you (a system knocked out, a missile inbound).
+
+| Page | What is on it |
+|---|---|
+| Engineering | Ship health, systems summary, ship, crew, hull, prox, boost, the seven damage lights, G-meter, guns 1–4, countermeasures, fuel, doors |
+| Power | Power x/9, NAV/SCM, power switches, the nine power groups, the four shield sides, weapon preset, gimbals, cruise |
+| Combat | Threat, last hit (side and seconds ago), shield cross, shields, hull, missile, countermeasures, guns 1–6, preset, prox, ping, guns and scan mode, NAV/SCM, eject |
+| Power bars | Supply and demand in bars, each power plant, the most bars each group can take, lit when the group is on. From the ship's stock fit in 7Net's game data: the game does not report where the pips are set. |
+| Shields | Total, hull, last hit, NAV/SCM, generators and emitters, and the four sides as a cross around the ship |
+| Waypoint | Eight arrows around the distance: the one to turn to lights (green on course, amber turn, red behind you), all green within 200 m. Name, previous / next, distance, ETA at your speed, heading against the target's bearing, QT point, height, follow on/off |
+| Waypoints | Every waypoint and bookmark as a key, colored by kind (operation, squad and party, personal and shared, bookmark), with distance and arrow; press one to follow it. Filter, sort, pages |
+
+Waypoint guidance needs 7Hills Link 0.12.3 or later with **Share exact position** on: Link reads
+your position off the screen and hands it to the plugin on this PC only. The waypoints and
+bookmarks come from 7Net. Which shield face is front, rear, left and right is still to be
+checked in game.
+
 ## LIVE 4.x and 5.0
 
 - 4.x: status keys work, without hull, shields and NAV/SCM (the build does not send them).

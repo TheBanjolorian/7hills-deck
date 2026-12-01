@@ -1,16 +1,17 @@
 {
   "name": "7hills-deck",
-  "version": "0.2.4",
+  "version": "0.3.0",
   "private": true,
   "description": "7Hills Deck: Star Citizen telemetry keys for Stream Deck",
   "type": "module",
   "scripts": {
     "gen": "tsx scripts/gen-catalog.ts",
-    "build": "npm run gen && rollup -c",
+    "build": "npm run gen && tsx scripts/gen-profile.ts && rollup -c",
     "watch": "rollup -c -w --watch.onEnd=\"streamdeck restart space.7hills.deck\"",
     "test": "tsx --test tests/*.test.ts",
     "typecheck": "tsc --noEmit",
-    "pack": "npm run build && streamdeck pack space.7hills.deck.sdPlugin --output dist --force"
+    "pack": "npm run build && streamdeck pack space.7hills.deck.sdPlugin --output dist --force",
+    "preview": "tsx scripts/preview.ts"
   },
   "license": "MIT",
   "dependencies": {
@@ -27,6 +28,7 @@
     "@types/jsdom": "^21.1.7",
     "@types/node": "^26.6.11",
     "@types/ws": "^8.18.2",
+    "fflate": "^0.8.3",
     "jsdom": "^26.1.0",
     "rollup": "^4.69.1",
     "tslib": "^2.9.1",

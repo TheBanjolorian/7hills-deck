@@ -1,0 +1,94 @@
+/**
+ * Draws every page of the 7Hills Engineering profile with a made-up ship in a fight, as
+ * PNGs in dist/preview/: for the README, the news post and a quick look at the key style.
+ *
+ *   npx tsx scripts/preview.ts
+ */
+import { execFileSync } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
+import { navState } from "../src/catalog.js";
+import { cellView } from "../src/profile/cells.js";
+import { COLS, PAGES, ROWS } from "../src/profile/layout.js";
+import { renderKey } from "../src/render/key.js";
+import { Tracker, type GameState } from "../src/state/model.js";
+
+export function demoState(): GameState {
+	const s = Tracker.empty("PTU");
+	s.live = true;
+	s.locomotion = "seated";
+	s.role = "pilot";
+	s.ship = { name: "AEGS_Sabre_Firebird_1", cls: "AEGS_Sabre_Firebird", maker: "AEGS", display: "SABRE FIREBIRD" };
+	s.master = "SCM";
+	s.shield = 0.78;
+	s.faces = [1, 0.72, 0.41, 0.96];
+	s.hull = 0.92;
+	s.hitFace = null;
+	s.lastHitS = 4;
+	s.lastHitFace = 2;
+	s.systems.cool = "damaged";
+	s.lights.cool = { level: "minor", flashing: false };
+	s.systems.qdrv = "critical";
+	s.lights.qdrv = { level: "major", flashing: false };
+	s.lights.misl = { level: "minor", flashing: true };
+	for (const k of Object.keys(s.power) as (keyof GameState["power"])[]) s.power[k] = "on";
+	s.power.coolers = "offline";
+	s.power.gravity_generators = "off";
+	s.guns = [
+		{ key: "a", label: "LASER CANNON", size: "S3", maker: "KLWE", state: "ready" },
+		{ key: "b", label: "LASER CANNON", size: "S3", maker: "KLWE", state: "ready" },
+		{ key: "c", label: "LASER CANNON", size: "S3", maker: "KLWE", state: "ready" },
+		{ key: "d", label: "LASER CANNON", size: "S3", maker: "KLWE", state: "inop" },
+	];
+	s.chaff = 8;
+	s.flares = 6;
+	s.flight = { ...s.flight, gear: "up", coupled: true, gsafe: true, speed: 670, h2: 0.64, qt: 0.87, boost: 0.78, g: 3.1, gMax: 9, heading: 41, radarAlt: 1400, altitude: 1400, vspeed: -12 };
+	s.doors = { locked: true, open: false };
+	s.preset = { index: 1, name: "Full guns" };
+	s.gimbalsLocked = true;
+	s.crew = { party: "Nightfall", shipLabel: "AEGS Sabre Firebird", aboard: 2, reportedBy: null, parked: false, ageS: 0, stations: [] } as GameState["crew"];
+	s.bars = { class_name: "AEGS_Sabre_Firebird", supply: 20, plants: [{ size: 2, bars: 10, name: "JS-500" }, { size: 2, bars: 10, name: "JS-500" }], max: { engines: 6, weapons: 6, shields: 5, coolers: 3, quantum: 2, radar: 1, life_support: 1, gravity: 1 } };
+	s.nav = {
+		where: { place_id: "nyx/nyx1", pos: { body: "nyx1", lat: 10, lon: 20, hdg: 41, r: 1100 } },
+		targets: [
+			{ id: "wp:1", kind: "operation", name: "Rally · TSG", from: "Operation TSG", body: "nyx1", body_name: "Nyx I", lat: 10.3, lon: 20.35, space: null, place_id: null, qt_name: "Castra", at: "2026-12-01T00:00:00Z" },
+			{ id: "wp:2", kind: "squad", name: "Castra Pad 4", from: "Alpha · TSG", body: "nyx1", body_name: "Nyx I", lat: 9, lon: 18, space: null, place_id: null, qt_name: "Castra", at: "2026-11-30T23:00:00Z" },
+			{ id: "wp:3", kind: "personal", name: "Kill's spot", from: "KillRedBeard", body: "nyx1", body_name: "Nyx I", lat: 9.98, lon: 19.99, space: null, place_id: null, qt_name: "Castra", at: "2026-11-30T22:00:00Z" },
+			{ id: "spot:4", kind: "shared", name: "Cache B", from: "Crimson", body: "nyx1", body_name: "Nyx I", lat: 11, lon: 21, space: null, place_id: null, qt_name: "Castra", at: "2026-11-30T21:00:00Z" },
+			{ id: "spot:5", kind: "bookmark", name: "Hadanite cave", from: null, body: "nyx1", body_name: "Nyx I", lat: 10.2, lon: 19.6, space: null, place_id: null, qt_name: "Castra", at: "2026-11-29T21:00:00Z" },
+			{ id: "spot:6", kind: "bookmark", name: "Ruin dock", from: null, body: "pyro5", body_name: "Pyro V", lat: 1, lon: 1, space: null, place_id: null, qt_name: "Ruin Station", at: "2026-11-28T21:00:00Z" },
+		],
+	};
+	return s;
+}
+
+const KEY = 144;
+const GAP = 14;
+const PAD = 22;
+
+export function pageSvg(i: number, s: GameState): string {
+	const w = PAD * 2 + COLS * KEY + (COLS - 1) * GAP;
+	const h = PAD * 2 + ROWS * KEY + (ROWS - 1) * GAP;
+	const parts = [`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><rect width="${w}" height="${h}" rx="28" fill="#0C0E11"/>`];
+	PAGES[i].cells.forEach((c, n) => {
+		const x = PAD + (n % COLS) * (KEY + GAP);
+		const y = PAD + Math.floor(n / COLS) * (KEY + GAP);
+		const svg = renderKey(cellView(c, s, true)).replace(/^<svg[^>]*>/, "").replace(/<\/svg>$/, "");
+		parts.push(`<g transform="translate(${x} ${y})">${svg}</g>`);
+	});
+	parts.push("</svg>");
+	return parts.join("");
+}
+
+if (process.argv[1] && process.argv[1].endsWith("preview.ts")) {
+	const out = path.join("dist", "preview");
+	fs.mkdirSync(out, { recursive: true });
+	const s = demoState();
+	navState.selected = "wp:1";
+	PAGES.forEach((p, i) => {
+		const file = path.join(out, `${String(i + 1).padStart(2, "0")}-${p.name.toLowerCase().replace(/\s+/g, "-")}`);
+		fs.writeFileSync(file + ".svg", pageSvg(i, s));
+		execFileSync("rsvg-convert", ["-w", "1400", "-o", file + ".png", file + ".svg"]);
+		console.log(file + ".png");
+	});
+}

@@ -49,7 +49,7 @@ test("on foot aboard a party ship: the keys show the ship the pilot reports", ()
 	assert.equal(v(t, "hull").value, "62%");
 	assert.equal(v(t, "hull").sub, "via Banjo2");
 	assert.equal(v(t, "shield.face2").value, "15%");
-	assert.equal(v(t, "system.thr").value, "CRITICAL");
+	assert.match(v(t, "system.thr").sub ?? "", /^CRITICAL/);
 	assert.equal(v(t, "chaff").value, "18");
 	assert.equal(v(t, "crew").value, "4 ABOARD");
 	assert.equal(v(t, "crew").sub, "Nightfall");
@@ -66,8 +66,8 @@ test("every crewmate's turret, with who reports it; a gun that leaves the list i
 	const zedian = t.state.guns.filter((g) => g.via === "Zedian");
 	assert.deepEqual(zedian.map((g) => g.state), ["ready", "lost"]);
 	const key = STATUS.find((x) => x.id === `gun.${t.state.guns.indexOf(zedian[1]) + 1}`)!.view(t.state);
-	assert.equal(key.value, "LOST");
-	assert.equal(key.sub, "via Zedian");
+	assert.match(key.sub ?? "", /^LOST/);
+	assert.equal(key.sub, "LOST · Zedian");
 });
 
 test("seated: own values, crew still counted, no 'via'", () => {

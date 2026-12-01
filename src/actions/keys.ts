@@ -71,7 +71,15 @@ export class StatusKey extends DeckKey {
 	protected kind = "status";
 	protected draw(key: KeyAction<KeySettings>, settings: KeySettings): void {
 		const item = byId(STATUS, settings.item) ?? byId(STATUS, "ship")!;
-		hub.show(key, (s) => linkProblem(s, item.label) ?? item.view(s));
+		const opts = { custom: typeof settings.custom === "string" ? settings.custom : undefined };
+		hub.show(key, (s) => (item.id === "page" ? null : linkProblem(s, item.label)) ?? item.view(s, opts));
+	}
+	/** Waypoint keys act on a press (follow, next, list); the others show only. */
+	override onKeyDown(ev: KeyDownEvent<KeySettings>): void {
+		const item = byId(STATUS, this.settings(ev).item);
+		if (!item?.press) return;
+		item.press(hub.state);
+		hub.redraw();
 	}
 }
 
@@ -93,7 +101,7 @@ export class SwitchKey extends DeckKey {
 			if (item.needsShip && !s.ship) return { label: item.label, value: "NO SHIP", tone: "off" };
 			const on = item.read(s) ?? this.sent.get(id) ?? null;
 			if (on == null) return { label: item.label, value: "PRESS", sub: "state not sent", tone: "off" };
-			return { label: item.label, value: on ? item.onText : item.offText, tone: on ? "on" : "off", sub: item.read(s) == null ? "last sent" : undefined };
+			return { label: "", value: item.label, tone: on ? "on" : "off", sub: `${on ? item.onText : item.offText}${item.read(s) == null ? " · last sent" : ""}` };
 		});
 	}
 	override async onKeyDown(ev: KeyDownEvent<KeySettings>): Promise<void> {
@@ -134,7 +142,7 @@ export class ActionKey extends DeckKey {
 			if (g !== "ready" && g !== "streaming") return { label: item.label, value: "NO GAME", tone: "off" };
 			if (hub.game.status.actions === "not_supported") return { label: item.label, value: "5.0 ONLY", tone: "off" };
 			const hold = item.confirmMs ? `hold ${item.confirmMs / 1000}s` : item.holdable ? "hold" : undefined;
-			return { label: item.group.toUpperCase().slice(0, 12), value: item.label, sub: hold, tone: item.group === "Emergency" ? "warn" : "on" };
+			return { label: item.group.toUpperCase().slice(0, 12), value: item.label, sub: hold, tone: item.group === "Emergency" ? "warn" : "info" };
 		});
 	}
 	override async onKeyDown(ev: KeyDownEvent<KeySettings>): Promise<void> {

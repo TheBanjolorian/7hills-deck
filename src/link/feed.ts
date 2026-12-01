@@ -12,7 +12,7 @@ import os from "node:os";
 import path from "node:path";
 
 export const API = 1;
-export const USER_AGENT = "7HillsDeck/0.2.4";
+export const USER_AGENT = "7HillsDeck/0.3.0";
 
 export type LinkStatus = {
 	version?: string;
@@ -44,7 +44,35 @@ export type PartyView = {
 		updated_at: string;
 		stations?: { user_id: string; seat_name: string | null; crew_role: string | null; weapons: { name: string | null; powered: boolean | null; ready: boolean | null }[]; updated_at: string }[];
 	}[];
+	/** Waypoints and bookmarks the member can be guided to (7Net lib/deck-nav.ts). */
+	nav?: NavTarget[];
+	/** Power bars of the ship the member is in (7Net lib/deck-power.ts). */
+	power?: DeckPower | null;
 	fetched_at?: number;
+};
+
+export type NavTarget = {
+	id: string;
+	kind: "operation" | "squad" | "party" | "personal" | "shared" | "bookmark";
+	name: string;
+	from: string | null;
+	body: string | null;
+	body_name: string | null;
+	lat: number | null;
+	lon: number | null;
+	space: { x: number; y: number; z: number } | null;
+	place_id: string | null;
+	qt_name: string | null;
+	at: string | null;
+};
+
+export type DeckPower = { class_name: string; supply: number | null; plants: { size: number | null; bars: number | null; name: string }[]; max: Record<string, number> };
+
+/** Where the member is (7Hills Link 0.12.3, local only): the place and the exact position. */
+export type Where = {
+	place_id?: string;
+	pos?: { body: string; lat: number; lon: number; alt?: number | null; hdg?: number | null; r?: number | null; seen_s?: number };
+	space?: { sys: string; x: number; y: number; z: number; seen_s?: number };
 };
 
 export function linkDir(): string {
@@ -92,6 +120,7 @@ export class LinkFeed extends EventEmitter {
 	frame: Record<string, any> | null = null;
 	frameAt = 0;
 	view: PartyView | null = null;
+	where: Where | null = null;
 	private abort: AbortController | null = null;
 	private timer: NodeJS.Timeout | null = null;
 	private stopped = false;
@@ -155,6 +184,7 @@ export class LinkFeed extends EventEmitter {
 	private clear(state: FeedState): void {
 		this.frame = null;
 		this.view = null;
+		this.where = null;
 		this.status = {};
 		this.set(state);
 		this.emit("change");
@@ -172,6 +202,7 @@ export class LinkFeed extends EventEmitter {
 			this.frame = v;
 			this.frameAt = Date.now();
 		} else if (event === "view") this.view = v;
+		else if (event === "where") this.where = v;
 		else if (event === "hello" && typeof v?.api === "number" && v.api > API) this.set("old_link");
 		this.emit("change");
 	}

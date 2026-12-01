@@ -3,3 +3,4 @@ dist/
 *.sdPlugin/bin/
 *.sdPlugin/logs/
 *.log
+space.7hills.deck.sdPlugin/profiles/
