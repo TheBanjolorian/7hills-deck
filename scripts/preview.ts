@@ -92,3 +92,28 @@ if (process.argv[1] && process.argv[1].endsWith("preview.ts")) {
 		console.log(file + ".png");
 	});
 }
+
+/** A page as /deck lays it out on an upright phone: 4 × 8, the left half above the right half. */
+export function portraitSvg(i: number, s: GameState): string {
+	const cols = COLS / 2, rows = ROWS * 2;
+	const cells = PAGES[i].cells;
+	const order = [...Array.from({ length: ROWS }, (_, r) => cells.slice(r * COLS, r * COLS + cols)).flat(), ...Array.from({ length: ROWS }, (_, r) => cells.slice(r * COLS + cols, (r + 1) * COLS)).flat()];
+	const w = PAD * 2 + cols * KEY + (cols - 1) * GAP;
+	const h = PAD * 2 + rows * KEY + (rows - 1) * GAP;
+	const parts = [`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><rect width="${w}" height="${h}" rx="40" fill="#07090C"/>`];
+	order.forEach((c, n) => {
+		const x = PAD + (n % cols) * (KEY + GAP);
+		const y = PAD + Math.floor(n / cols) * (KEY + GAP);
+		parts.push(`<g transform="translate(${x} ${y})">${renderKey(cellView(c, s, true)).replace(/^<svg[^>]*>/, "").replace(/<\/svg>$/, "")}</g>`);
+	});
+	parts.push("</svg>");
+	return parts.join("");
+}
+
+if (process.argv[1] && process.argv[1].endsWith("preview.ts")) {
+	const s = demoState();
+	const file = path.join("dist", "preview", "phone-waypoint");
+	fs.writeFileSync(file + ".svg", portraitSvg(5, s));
+	execFileSync("rsvg-convert", ["-w", "700", "-o", file + ".png", file + ".svg"]);
+	console.log(file + ".png");
+}
