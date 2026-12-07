@@ -137,9 +137,9 @@ export class Hub {
 		if (!me || !slot) return;
 		const v = this.state.voice;
 		if (slot.kind === "mute") {
-			if (!v) return this.flashMessage(id, { label: "VOICE", value: "UPDATE", sub: "7Hills Link 0.17.2", tone: "warn" });
+			if (!v) return this.flashMessage(id, { label: "VOICE", value: "UPDATE", sub: "7Hills Link 0.18.0", tone: "warn" });
 			const ok = await this.feed.post("/v1/voice/deafen", { on: !v.deaf });
-			if (!ok) this.flashMessage(id, { label: "VOICE", value: "UPDATE", sub: "7Hills Link 0.17.2", tone: "warn" });
+			if (!ok) this.flashMessage(id, { label: "VOICE", value: "UPDATE", sub: "7Hills Link 0.18.0", tone: "warn" });
 			return;
 		}
 		if (slot.kind === "more") {

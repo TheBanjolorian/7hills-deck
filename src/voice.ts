@@ -2,7 +2,7 @@
  * Voice keys: the nets 7Hills Link is in, as talk keys that follow Link by themselves.
  *
  * A plugin cannot add keys to a Stream Deck, so a page holds places instead:
- *  - fixed keys (Org, Party, Event squad, Command, Direct) always show that net, so the
+ *  - fixed keys (Org, Party, Ship, Event squad, Command, Direct) always show that net, so the
  *    talk key for it is always in the same spot, dimmed while there is no such net;
  *  - net slots 1, 2, 3… take every other net in a fixed order (squadrons with the home one
  *    first, Squadron Leads, own groups), and the nets a fixed key on the same deck already
@@ -20,6 +20,7 @@ import type { KeyView } from "./render/key.js";
 export const FIXED: Record<string, string> = {
 	"voice.org": "org",
 	"voice.party": "party",
+	"voice.ship": "ship",
 	"voice.squad": "event_squad",
 	"voice.command": "command",
 	"voice.direct": "direct",
@@ -28,16 +29,17 @@ export const SLOTS = 24;
 export const MUTE = "voice.mute";
 
 /** The order slots are filled in; Link's own order within a type. */
-const ORDER = ["party", "event_squad", "command", "org", "direct", "squadron", "squadron_leads", "group"];
+const ORDER = ["party", "ship", "event_squad", "command", "org", "direct", "squadron", "squadron_leads", "group"];
 
 const TYPE_LABEL: Record<string, string> = {
-	org: "ORG", party: "PARTY", event_squad: "SQUAD", command: "COMMAND", squadron: "SQUADRON",
+	org: "ORG", party: "PARTY", ship: "SHIP", event_squad: "SQUAD", command: "COMMAND", squadron: "SQUADRON",
 	squadron_leads: "SQN LEADS", group: "GROUP", direct: "DIRECT",
 };
 /** What a fixed key says while there is no such net. */
 const NONE_TEXT: Record<string, [string, string]> = {
 	org: ["ORG", "not in it"],
 	party: ["PARTY", "no party"],
+	ship: ["SHIP", "not in a ship"],
 	event_squad: ["SQUAD", "no event squad"],
 	command: ["COMMAND", "not in command"],
 	direct: ["DIRECT", "not on 7Net"],

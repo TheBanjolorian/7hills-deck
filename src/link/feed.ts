@@ -78,7 +78,7 @@ export type Where = {
 /** One voice net as 7Hills Link lists it for the deck (voicenet.py deck_payload). */
 export type VoiceNet = {
 	id: string;
-	/** org, party, event_squad, command, squadron, squadron_leads, group, direct. */
+	/** org, party, ship, event_squad, command, squadron, squadron_leads, group, direct. */
 	type: string;
 	label: string;
 	tag?: string | null;
@@ -91,7 +91,7 @@ export type VoiceNet = {
 	talking?: string[] | null;
 	/** Switched on in Link (Org, squadrons and Squadron Leads can be switched off). */
 	on?: boolean | null;
-	/** Link 0.17.2: which earcup, the connection, how many are in it, the line under the name. */
+	/** Link 0.18.0: which earcup, the connection, how many are in it, the line under the name. */
 	pan?: "left" | "both" | "right" | null;
 	state?: string | null;
 	people?: number | null;

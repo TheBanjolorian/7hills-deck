@@ -59,6 +59,7 @@ export function demoState(): GameState {
 		nets: [
 			{ id: "party:1", type: "party", label: "Party", can_talk: true, on: true, talking: ["Crimsonbanshee"], state: "connected", pan: "left" },
 			{ id: "org", type: "org", label: "Org", can_talk: true, on: true, talking: [], state: "connected" },
+			{ id: "ship:1", type: "ship", label: "Sabre Firebird", can_talk: true, on: true, talking: [], state: "connected" },
 			{ id: "event_squad:1", type: "event_squad", label: "Alpha", color: "#1D9E75", can_talk: true, on: true, talking: [], state: "connected", pan: "right" },
 			{ id: "squadron:1", type: "squadron", label: "Hellcats", tag: "HC", color: "#E24B4A", home: true, can_talk: true, on: true, me: true, talking: [], state: "connected" },
 			{ id: "squadron:2", type: "squadron", label: "Black Wolves", tag: "BW", color: "#F0B443", can_talk: false, on: true, talking: [], state: "connected" },

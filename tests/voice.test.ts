@@ -23,6 +23,15 @@ test("fixed keys show their net type; slots take the rest in order, home squadro
 	assert.deepEqual(["voice.slot.1", "voice.slot.2", "voice.slot.3", "voice.slot.4", "voice.slot.5"].map((i) => kindOf(m, i)), ["sq:a", "sq:b", "leads", "g:1", "empty"]);
 });
 
+test("the Ship net: a fixed key on the XL, first among the slots on a deck without one", () => {
+	const v = payload([net("org", "org"), net("g:1", "group"), net("ship:1", "ship")]);
+	const xl = assignVoice(["voice.ship", "voice.slot.1", "voice.slot.2"], v);
+	assert.deepEqual(["voice.ship", "voice.slot.1", "voice.slot.2"].map((i) => kindOf(xl, i)), ["ship:1", "org", "g:1"]);
+	const side = assignVoice(["voice.org", "voice.slot.1", "voice.slot.2"], v);
+	assert.deepEqual(["voice.org", "voice.slot.1", "voice.slot.2"].map((i) => kindOf(side, i)), ["org", "ship:1", "g:1"]);
+	assert.equal(voiceView({ kind: "none", type: "ship" }, v).sub, "not in a ship");
+});
+
 test("a deck with only slots shows every net; a new group fills the next free slot", () => {
 	const slots = ["voice.slot.1", "voice.slot.2", "voice.slot.3", "voice.slot.4"];
 	const before = assignVoice(slots, payload([net("org", "org"), net("g:1", "group")]));
