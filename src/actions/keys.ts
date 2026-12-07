@@ -10,10 +10,11 @@ import streamDeck, {
 	type WillDisappearEvent,
 } from "@elgato/streamdeck";
 import type { JsonValue } from "@elgato/utils";
-import { ACTIONS, byId, linkProblem, STATUS, SWITCHES, type ActionItem } from "../catalog.js";
+import { ACTIONS, byId, linkProblem, STATUS, SWITCHES, VOICE, type ActionItem } from "../catalog.js";
 import type { ActionResult } from "../game/client.js";
 import { hub, RESULT_TEXT, type KeySettings } from "../hub.js";
 import type { KeyView } from "../render/key.js";
+import { isVoiceItem } from "../voice.js";
 
 const unset = (label: string): KeyView => ({ label, value: "PICK", sub: "choose in settings", tone: "none" });
 
@@ -177,5 +178,25 @@ export class ActionKey extends DeckKey {
 			await report(id, item.label, await hub.trigger(item.action, Math.max(100, held)));
 		}
 		this.downAt.delete(id);
+	}
+}
+
+/**
+ * A voice key: a fixed net, a net slot that follows 7Hills Link, or Mute all (voice.ts).
+ * Hold to talk on the net it shows.
+ */
+@action({ UUID: "space.7hills.deck.voice" })
+export class VoiceKey extends DeckKey {
+	protected kind = "voice";
+	protected draw(key: KeyAction<KeySettings>, settings: KeySettings): void {
+		const item = byId(VOICE, settings.item);
+		if (!item || !isVoiceItem(item.id)) return hub.show(key, () => unset("VOICE"));
+		hub.showVoice(key, key.device.id, item.id);
+	}
+	override async onKeyDown(ev: KeyDownEvent<KeySettings>): Promise<void> {
+		await hub.pressVoice(ev.action.id);
+	}
+	override onKeyUp(ev: KeyUpEvent<KeySettings>): void {
+		hub.releaseVoice(ev.action.id);
 	}
 }

@@ -19,6 +19,8 @@ export type CrewInfo = {
 	parked: boolean;
 	ageS: number | null;
 	stations: { userId: string; name: string; seat: string | null; weapons: { name: string; powered: boolean; ready: boolean }[] }[];
+	/** Everyone else aboard (seated or not), seated first, for the crew keys. */
+	people: { userId: string; name: string; seat: string | null; guns: number; ready: number }[];
 };
 
 const up = (v: unknown) => (typeof v === "string" ? v.toUpperCase() : v);
@@ -74,6 +76,18 @@ export function crewOf(view: PartyView | null | undefined, now: number): { info:
 	const names = new Map((view.players ?? []).map((p) => [p.user_id, p.name]));
 	const me = view.me ?? "";
 	const updated = Date.parse(ship.updated_at || "");
+	const seatOf = new Map((view.players ?? []).map((p) => [p.user_id, p.seat_name ?? null]));
+	const stationOf = new Map((ship.stations ?? []).map((st) => [st.user_id, st]));
+	const seated = new Set(ship.crew_seated ?? []);
+	const people = [...new Set([...(ship.crew_seated ?? []), ...(ship.crew_aboard ?? [])])]
+		.filter((id) => id !== me)
+		.map((id) => {
+			const st = stationOf.get(id);
+			const guns = st?.weapons ?? [];
+			return { userId: id, name: names.get(id) ?? "crew", seat: st?.seat_name ?? seatOf.get(id) ?? null, guns: guns.length, ready: guns.filter((w) => w.ready).length, seated: seated.has(id) };
+		})
+		.sort((a, b) => Number(b.seated) - Number(a.seated) || a.name.localeCompare(b.name))
+		.map(({ seated: _s, ...p }) => p);
 	return {
 		shipId: ship.vehicle_id,
 		ship: ship.ship,
@@ -92,6 +106,7 @@ export function crewOf(view: PartyView | null | undefined, now: number): { info:
 					seat: st.seat_name,
 					weapons: (st.weapons ?? []).map((w) => ({ name: w.name ?? "", powered: Boolean(w.powered), ready: Boolean(w.ready) })),
 				})),
+			people,
 		},
 	};
 }

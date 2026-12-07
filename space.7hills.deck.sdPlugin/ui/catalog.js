@@ -13,6 +13,54 @@ window.DECK_CATALOG = {
    "hint": "Your party's crew in this ship, from 7Net through 7Hills Link (the same as the party page)."
   },
   {
+   "id": "crew.1",
+   "label": "CREWMATE 1",
+   "group": "Crew",
+   "hint": "One crewmate aboard your party ship: name, seat and their guns. Seated first."
+  },
+  {
+   "id": "crew.2",
+   "label": "CREWMATE 2",
+   "group": "Crew",
+   "hint": "One crewmate aboard your party ship: name, seat and their guns. Seated first."
+  },
+  {
+   "id": "crew.3",
+   "label": "CREWMATE 3",
+   "group": "Crew",
+   "hint": "One crewmate aboard your party ship: name, seat and their guns. Seated first."
+  },
+  {
+   "id": "crew.4",
+   "label": "CREWMATE 4",
+   "group": "Crew",
+   "hint": "One crewmate aboard your party ship: name, seat and their guns. Seated first."
+  },
+  {
+   "id": "crew.5",
+   "label": "CREWMATE 5",
+   "group": "Crew",
+   "hint": "One crewmate aboard your party ship: name, seat and their guns. Seated first."
+  },
+  {
+   "id": "crew.6",
+   "label": "CREWMATE 6",
+   "group": "Crew",
+   "hint": "One crewmate aboard your party ship: name, seat and their guns. Seated first."
+  },
+  {
+   "id": "crew.7",
+   "label": "CREWMATE 7",
+   "group": "Crew",
+   "hint": "One crewmate aboard your party ship: name, seat and their guns. Seated first."
+  },
+  {
+   "id": "crew.8",
+   "label": "CREWMATE 8",
+   "group": "Crew",
+   "hint": "One crewmate aboard your party ship: name, seat and their guns. Seated first."
+  },
+  {
    "id": "mode",
    "label": "MODE",
    "group": "Ship",
@@ -451,6 +499,12 @@ window.DECK_CATALOG = {
    "label": "RIGHT",
    "group": "Shields",
    "hint": "One shield side on ships with four faces. Which game face is which side is still to be checked in game."
+  },
+  {
+   "id": "wp.arrow",
+   "label": "WAYPOINT ARROW",
+   "group": "Waypoint",
+   "hint": "One key for small decks: an arrow the way to turn and the distance. Press for the next waypoint."
   },
   {
    "id": "wp.center",
@@ -1010,6 +1064,188 @@ window.DECK_CATALOG = {
    "label": "CUSTOM",
    "group": "Other",
    "hint": "Type any action name the game lists (5.0 has 112)."
+  }
+ ],
+ "voice": [
+  {
+   "id": "voice.org",
+   "label": "ORG",
+   "group": "Voice: always here",
+   "hint": "Org net. Hold to talk."
+  },
+  {
+   "id": "voice.party",
+   "label": "PARTY",
+   "group": "Voice: always here",
+   "hint": "Your party's net. Dimmed when you are not in a party. Hold to talk."
+  },
+  {
+   "id": "voice.ship",
+   "label": "SHIP",
+   "group": "Voice: always here",
+   "hint": "Everyone in the same ship as you (7Hills Link 0.18.0). Dimmed when you are not in one. Hold to talk."
+  },
+  {
+   "id": "voice.squad",
+   "label": "EVENT SQUAD",
+   "group": "Voice: always here",
+   "hint": "Your event squad. Dimmed when you are in none. Hold to talk."
+  },
+  {
+   "id": "voice.command",
+   "label": "COMMAND",
+   "group": "Voice: always here",
+   "hint": "The event's Command net, for event leads and squad leads. Hold to talk."
+  },
+  {
+   "id": "voice.slot.1",
+   "label": "NET SLOT 1",
+   "group": "Voice: follows 7Hills Link",
+   "hint": "Shows the next net 7Hills Link is in that no fixed key on this deck shows: squadrons, Squadron Leads, your groups. A new net fills the next free slot by itself. The last slot turns into MORE when there are more nets than slots."
+  },
+  {
+   "id": "voice.slot.2",
+   "label": "NET SLOT 2",
+   "group": "Voice: follows 7Hills Link",
+   "hint": "Shows the next net 7Hills Link is in that no fixed key on this deck shows: squadrons, Squadron Leads, your groups. A new net fills the next free slot by itself. The last slot turns into MORE when there are more nets than slots."
+  },
+  {
+   "id": "voice.slot.3",
+   "label": "NET SLOT 3",
+   "group": "Voice: follows 7Hills Link",
+   "hint": "Shows the next net 7Hills Link is in that no fixed key on this deck shows: squadrons, Squadron Leads, your groups. A new net fills the next free slot by itself. The last slot turns into MORE when there are more nets than slots."
+  },
+  {
+   "id": "voice.slot.4",
+   "label": "NET SLOT 4",
+   "group": "Voice: follows 7Hills Link",
+   "hint": "Shows the next net 7Hills Link is in that no fixed key on this deck shows: squadrons, Squadron Leads, your groups. A new net fills the next free slot by itself. The last slot turns into MORE when there are more nets than slots."
+  },
+  {
+   "id": "voice.slot.5",
+   "label": "NET SLOT 5",
+   "group": "Voice: follows 7Hills Link",
+   "hint": "Shows the next net 7Hills Link is in that no fixed key on this deck shows: squadrons, Squadron Leads, your groups. A new net fills the next free slot by itself. The last slot turns into MORE when there are more nets than slots."
+  },
+  {
+   "id": "voice.slot.6",
+   "label": "NET SLOT 6",
+   "group": "Voice: follows 7Hills Link",
+   "hint": "Shows the next net 7Hills Link is in that no fixed key on this deck shows: squadrons, Squadron Leads, your groups. A new net fills the next free slot by itself. The last slot turns into MORE when there are more nets than slots."
+  },
+  {
+   "id": "voice.slot.7",
+   "label": "NET SLOT 7",
+   "group": "Voice: follows 7Hills Link",
+   "hint": "Shows the next net 7Hills Link is in that no fixed key on this deck shows: squadrons, Squadron Leads, your groups. A new net fills the next free slot by itself. The last slot turns into MORE when there are more nets than slots."
+  },
+  {
+   "id": "voice.slot.8",
+   "label": "NET SLOT 8",
+   "group": "Voice: follows 7Hills Link",
+   "hint": "Shows the next net 7Hills Link is in that no fixed key on this deck shows: squadrons, Squadron Leads, your groups. A new net fills the next free slot by itself. The last slot turns into MORE when there are more nets than slots."
+  },
+  {
+   "id": "voice.slot.9",
+   "label": "NET SLOT 9",
+   "group": "Voice: follows 7Hills Link",
+   "hint": "Shows the next net 7Hills Link is in that no fixed key on this deck shows: squadrons, Squadron Leads, your groups. A new net fills the next free slot by itself. The last slot turns into MORE when there are more nets than slots."
+  },
+  {
+   "id": "voice.slot.10",
+   "label": "NET SLOT 10",
+   "group": "Voice: follows 7Hills Link",
+   "hint": "Shows the next net 7Hills Link is in that no fixed key on this deck shows: squadrons, Squadron Leads, your groups. A new net fills the next free slot by itself. The last slot turns into MORE when there are more nets than slots."
+  },
+  {
+   "id": "voice.slot.11",
+   "label": "NET SLOT 11",
+   "group": "Voice: follows 7Hills Link",
+   "hint": "Shows the next net 7Hills Link is in that no fixed key on this deck shows: squadrons, Squadron Leads, your groups. A new net fills the next free slot by itself. The last slot turns into MORE when there are more nets than slots."
+  },
+  {
+   "id": "voice.slot.12",
+   "label": "NET SLOT 12",
+   "group": "Voice: follows 7Hills Link",
+   "hint": "Shows the next net 7Hills Link is in that no fixed key on this deck shows: squadrons, Squadron Leads, your groups. A new net fills the next free slot by itself. The last slot turns into MORE when there are more nets than slots."
+  },
+  {
+   "id": "voice.slot.13",
+   "label": "NET SLOT 13",
+   "group": "Voice: follows 7Hills Link",
+   "hint": "Shows the next net 7Hills Link is in that no fixed key on this deck shows: squadrons, Squadron Leads, your groups. A new net fills the next free slot by itself. The last slot turns into MORE when there are more nets than slots."
+  },
+  {
+   "id": "voice.slot.14",
+   "label": "NET SLOT 14",
+   "group": "Voice: follows 7Hills Link",
+   "hint": "Shows the next net 7Hills Link is in that no fixed key on this deck shows: squadrons, Squadron Leads, your groups. A new net fills the next free slot by itself. The last slot turns into MORE when there are more nets than slots."
+  },
+  {
+   "id": "voice.slot.15",
+   "label": "NET SLOT 15",
+   "group": "Voice: follows 7Hills Link",
+   "hint": "Shows the next net 7Hills Link is in that no fixed key on this deck shows: squadrons, Squadron Leads, your groups. A new net fills the next free slot by itself. The last slot turns into MORE when there are more nets than slots."
+  },
+  {
+   "id": "voice.slot.16",
+   "label": "NET SLOT 16",
+   "group": "Voice: follows 7Hills Link",
+   "hint": "Shows the next net 7Hills Link is in that no fixed key on this deck shows: squadrons, Squadron Leads, your groups. A new net fills the next free slot by itself. The last slot turns into MORE when there are more nets than slots."
+  },
+  {
+   "id": "voice.slot.17",
+   "label": "NET SLOT 17",
+   "group": "Voice: follows 7Hills Link",
+   "hint": "Shows the next net 7Hills Link is in that no fixed key on this deck shows: squadrons, Squadron Leads, your groups. A new net fills the next free slot by itself. The last slot turns into MORE when there are more nets than slots."
+  },
+  {
+   "id": "voice.slot.18",
+   "label": "NET SLOT 18",
+   "group": "Voice: follows 7Hills Link",
+   "hint": "Shows the next net 7Hills Link is in that no fixed key on this deck shows: squadrons, Squadron Leads, your groups. A new net fills the next free slot by itself. The last slot turns into MORE when there are more nets than slots."
+  },
+  {
+   "id": "voice.slot.19",
+   "label": "NET SLOT 19",
+   "group": "Voice: follows 7Hills Link",
+   "hint": "Shows the next net 7Hills Link is in that no fixed key on this deck shows: squadrons, Squadron Leads, your groups. A new net fills the next free slot by itself. The last slot turns into MORE when there are more nets than slots."
+  },
+  {
+   "id": "voice.slot.20",
+   "label": "NET SLOT 20",
+   "group": "Voice: follows 7Hills Link",
+   "hint": "Shows the next net 7Hills Link is in that no fixed key on this deck shows: squadrons, Squadron Leads, your groups. A new net fills the next free slot by itself. The last slot turns into MORE when there are more nets than slots."
+  },
+  {
+   "id": "voice.slot.21",
+   "label": "NET SLOT 21",
+   "group": "Voice: follows 7Hills Link",
+   "hint": "Shows the next net 7Hills Link is in that no fixed key on this deck shows: squadrons, Squadron Leads, your groups. A new net fills the next free slot by itself. The last slot turns into MORE when there are more nets than slots."
+  },
+  {
+   "id": "voice.slot.22",
+   "label": "NET SLOT 22",
+   "group": "Voice: follows 7Hills Link",
+   "hint": "Shows the next net 7Hills Link is in that no fixed key on this deck shows: squadrons, Squadron Leads, your groups. A new net fills the next free slot by itself. The last slot turns into MORE when there are more nets than slots."
+  },
+  {
+   "id": "voice.slot.23",
+   "label": "NET SLOT 23",
+   "group": "Voice: follows 7Hills Link",
+   "hint": "Shows the next net 7Hills Link is in that no fixed key on this deck shows: squadrons, Squadron Leads, your groups. A new net fills the next free slot by itself. The last slot turns into MORE when there are more nets than slots."
+  },
+  {
+   "id": "voice.slot.24",
+   "label": "NET SLOT 24",
+   "group": "Voice: follows 7Hills Link",
+   "hint": "Shows the next net 7Hills Link is in that no fixed key on this deck shows: squadrons, Squadron Leads, your groups. A new net fills the next free slot by itself. The last slot turns into MORE when there are more nets than slots."
+  },
+  {
+   "id": "voice.mute",
+   "label": "MUTE ALL",
+   "group": "Voice",
+   "hint": "Hear nothing from any net, and press again to hear. The same as Mute all in 7Hills Link."
   }
  ]
 };

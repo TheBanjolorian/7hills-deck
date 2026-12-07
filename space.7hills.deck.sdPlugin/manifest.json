@@ -2,9 +2,9 @@
 	"$schema": "https://schemas.elgato.com/streamdeck/plugins/manifest.json",
 	"UUID": "space.7hills.deck",
 	"Name": "7Hills Deck",
-	"Version": "0.3.0.0",
+	"Version": "0.4.0.0",
 	"Author": "7Hills Industries",
-	"Description": "Live Star Citizen ship and body status on your keys, and ship switches that always match the game. Reads 7Hills Link on this PC: your own telemetry and, in a party, the ship your crew is in, the same as on 7hills.space. Ship actions need Star Citizen 5.0.",
+	"Description": "Live Star Citizen ship and body status on your keys, and ship switches that always match the game. Reads 7Hills Link on this PC: your own telemetry and, in a party, the ship your crew is in, the same as on 7hills.space. Voice keys talk on the 7Hills Link voice nets and follow them by themselves. Ship actions need Star Citizen 5.0.",
 	"URL": "https://www.7hills.space",
 	"Category": "7Hills Deck",
 	"CategoryIcon": "imgs/plugin/category-icon",
@@ -73,12 +73,33 @@
 					"ShowTitle": false
 				}
 			]
+		},
+		{
+			"Name": "Voice",
+			"UUID": "space.7hills.deck.voice",
+			"Icon": "imgs/actions/voice",
+			"Tooltip": "Hold to talk on a 7Hills Link voice net: a fixed net (Org, Party, Squad, Command, Direct), a net slot that follows Link by itself, or Mute all.",
+			"Controllers": [
+				"Keypad"
+			],
+			"SupportedInMultiActions": false,
+			"States": [
+				{
+					"Image": "imgs/actions/key",
+					"ShowTitle": false
+				}
+			]
 		}
 	],
 	"Profiles": [
 		{
 			"Name": "profiles/7Hills Engineering",
 			"DeviceType": 2,
+			"DontAutoSwitchWhenInstalled": true
+		},
+		{
+			"Name": "profiles/7Hills Side",
+			"DeviceType": 0,
 			"DontAutoSwitchWhenInstalled": true
 		}
 	]

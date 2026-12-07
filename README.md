@@ -10,8 +10,8 @@ game really has.
 1. Install and run **7Hills Link** (0.12.0 or later) with **Feed my Stream Deck** on (the
    default). It switches the game's telemetry on and links the PC to 7Net.
 2. Double-click `space.7hills.deck.streamDeckPlugin` (Stream Deck 7.1 or later, Windows).
-3. Drag **Status**, **Ship switch** or **Game action** from the "7Hills Deck" category onto a key
-   and pick what it shows or does.
+3. Drag **Status**, **Ship switch**, **Game action** or **Voice** from the "7Hills Deck" category
+   onto a key and pick what it shows or does. Or take one of the ready profiles below.
 
 For keys that act in the game (5.0), turn on **Ship actions** in 7Hills Link → Settings →
 Stream Deck and restart the game once. Until then those keys say **ACTIONS OFF**.
@@ -23,6 +23,7 @@ Stream Deck and restart the game once. Until then those keys say **ACTIONS OFF**
 | Status | One live value: ship and role, NAV/SCM, shields (total, 4 faces, shield cross, side taking fire), hull, missile, hit, master caution, chaff and flares, damage per system, power per system (OFFLINE when knocked out by a hit), each gun (READY / INOP / LOST), fuel, boost, speed, gear, body (health, oxygen, thirst, hunger, heart, temperature, air, radiation, gravity). |
 | Ship switch | NAV/SCM, gear, decoupled, VTOL, G-safe, prox assist, power, shields, weapons, thrusters, lights, doors locked/open, ports, night vision. Shows the game's state; a press sends the opposite as an absolute command, never a blind toggle. |
 | Game action | Quantum, ATC, docking, ping (hold), hail, seat modes (scan, mining, salvage…), remote turrets, mobiGlas, starmap, flashlight, visor wipe, emotes, eject / emergency exit / self destruct (hold to confirm), or any action name the game lists. |
+| Voice | Hold to talk on a 7Hills Link voice net (0.4.0). A fixed key always shows its net: Org, Party, Ship, Event squad, Command (dimmed while there is no such net). A **net slot** takes the next net Link is in that no fixed key on the same deck shows (your send keys from People in Link, squadrons with the home one first, Squadron Leads, your groups): a new net or group shows up in the next free slot within a second, one that goes away frees it, and the last slot turns into **MORE** when there are more nets than slots. Green with a name: someone talks; red: you send; gray: listen only, off, or muted. **Mute all** is the same as in Link. Needs 7Hills Link 0.18.0. |
 
 Since 0.3.0 a state key carries the part's name as its big text and its state as its color:
 green good, amber damaged or low, red critical, knocked out or alarm, gray off. Info keys (ship,
@@ -30,10 +31,10 @@ crew, speed, waypoints) are dark blue.
 
 ## The 7Hills Engineering profile
 
-Seven pages for a Stream Deck XL, offered by Stream Deck when the plugin is installed (or
+Eight pages for a Stream Deck XL, offered by Stream Deck when the plugin is installed (or
 double-click `7Hills Engineering.streamDeckProfile` from the release). Each page starts with a
-page tile that names it, shows which page of seven it is, and turns red when something on
-another page needs you (a system knocked out, a missile inbound).
+page tile that names it, shows which page it is, and turns red when something on another page
+needs you (a system knocked out, a missile inbound).
 
 | Page | What is on it |
 |---|---|
@@ -44,6 +45,21 @@ another page needs you (a system knocked out, a missile inbound).
 | Shields | Total, hull, last hit, NAV/SCM, generators and emitters, and the four sides as a cross around the ship |
 | Waypoint | Eight arrows around the distance: the one to turn to lights (green on course, amber turn, red behind you), all green within 200 m. Name, previous / next, distance, ETA at your speed, heading against the target's bearing, QT point, height, follow on/off |
 | Waypoints | Every waypoint and bookmark as a key, colored by kind (operation, squad and party, personal and shared, bookmark), with distance and arrow; press one to follow it. Filter, sort, pages |
+| Voice | Org, Party, Ship, Event squad and Command in the top row, Mute all, and 23 net slots that fill with every other net 7Hills Link is in. The page tile shows who talks |
+
+## The 7Hills Side profile
+
+Four pages for a 15-key Stream Deck (MK.2, Scissor Keys, the first Stream Deck), offered by
+Stream Deck when the plugin is installed (or double-click `7Hills Side.streamDeckProfile`). On its
+side or upside down: set Stream Deck › Preferences › Devices › Device Orientation; the keys turn
+with it.
+
+| Page | What is on it |
+|---|---|
+| Flight | Ship, NAV/SCM, shield cross, hull, threat, last hit, countermeasures, waypoint arrow (one key: the way to turn and the distance; press for the next waypoint), QT fuel, crew, speed, heart |
+| On foot | State, health, oxygen, heart, body temperature, air, outside temperature, radiation, gravity, thirst, hunger, waypoint arrow |
+| Crew | Crew, ship, NAV/SCM, ship health, and up to eight crewmates aboard: seat, name and their guns ready |
+| Voice | Org, Party, Event squad, Command, seven net slots (the Ship net comes first in them) and Mute all |
 
 Waypoint guidance needs 7Hills Link 0.12.3 or later with **Share exact position** on: Link reads
 your position off the screen and hands it to the plugin on this PC only. The waypoints and
@@ -68,6 +84,9 @@ checked in game.
 - **Ship actions** go straight to the game: the plugin finds the running `StarCitizen.exe`,
   reads the telemetry schema embedded in it (or 7Hills Link's cached copy) and calls
   `TriggerGameAction` on the user.cfg port or 2942. 7Hills Link itself never sends actions.
+- **Voice** goes through 7Hills Link: its feed sends the nets whenever one changes (`voice`), and a
+  held voice key posts `/v1/voice/ptt` with the same key, repeated every second. Link lets go of
+  a key whose repeats stop, so a closed plugin never leaves the microphone open.
 - Some states are worked out: a power flag that drops within 5 s of a hit is OFFLINE; a gun
   powered but not ready for 3 s is INOP, one that leaves the list is LOST; the shield face that
   dropped most in 5 s is the side taking fire.

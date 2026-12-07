@@ -4,7 +4,7 @@
 // A choice is sent two ways: setSettings (Stream Deck stores it and tells the plugin) and
 // sendToPlugin (the plugin stores it itself). Either one is enough for the key to change.
 (function () {
-	const kindOf = (uuid) => (uuid && uuid.endsWith(".switch") ? "switch" : uuid && uuid.endsWith(".action") ? "action" : "status");
+	const kindOf = (uuid) => (uuid && uuid.endsWith(".switch") ? "switch" : uuid && uuid.endsWith(".action") ? "action" : uuid && uuid.endsWith(".voice") ? "voice" : "status");
 	let socket, piUuid, context, uuid, settings = {}, list = [];
 
 	const sel = document.getElementById("item");
