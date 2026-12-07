@@ -28,8 +28,8 @@ test("every key of both profiles exists in the catalog and draws", () => {
 	}
 });
 
-test("7Hills Side: four pages for a 15-key deck, voice page with fixed nets and slots", () => {
-	const side = PROFILES.find((p) => p.name === "7Hills Side")!;
+test("7Hills 15 keys: four pages for a 15-key deck, voice page with fixed nets and slots", () => {
+	const side = PROFILES.find((p) => p.name === "7Hills 15 keys")!;
 	assert.equal(side.cols * side.rows, 15);
 	assert.deepEqual(side.pages.map((p) => p.name), ["FLIGHT", "ON FOOT", "CREW", "VOICE"]);
 	const files = unzipSync(buildProfile(side));
@@ -37,7 +37,7 @@ test("7Hills Side: four pages for a 15-key deck, voice page with fixed nets and 
 	const pages = names.filter((n) => /\/Profiles\/[^/]+\/manifest\.json$/.test(n));
 	assert.equal(pages.length, 4);
 	const root = JSON.parse(strFromU8(files[names.find((n) => /\.sdProfile\/manifest\.json$/.test(n))!]));
-	assert.equal(root.Name, "7Hills Side");
+	assert.equal(root.Name, "7Hills 15 keys");
 	assert.equal(JSON.parse(strFromU8(files["package.json"])).DeviceModel, "20GBA9901");
 	const voice = pages.map((p) => JSON.parse(strFromU8(files[p]))).find((m) => m.Name === "VOICE")!;
 	const a = voice.Controllers[0].Actions;
@@ -61,7 +61,7 @@ test("profile file: eight pages, keys as column,row, plugin settings kept", () =
 	const pages = names.filter((n) => /\/Profiles\/[^/]+\/manifest\.json$/.test(n));
 	assert.equal(pages.length, 8);
 	const root = JSON.parse(strFromU8(files[names.find((n) => /\.sdProfile\/manifest\.json$/.test(n))!]));
-	assert.equal(root.Name, "7Hills Engineering");
+	assert.equal(root.Name, "7Hills XL 32 keys");
 	assert.equal(root.Pages.Pages.length, 7);
 	const first = JSON.parse(strFromU8(files[pages.find((p) => p.includes(root.Pages.Default.toUpperCase()))!]));
 	const a = first.Controllers[0].Actions;

@@ -29,10 +29,10 @@ Since 0.3.0 a state key carries the part's name as its big text and its state as
 green good, amber damaged or low, red critical, knocked out or alarm, gray off. Info keys (ship,
 crew, speed, waypoints) are dark blue.
 
-## The 7Hills Engineering profile
+## The 7Hills XL 32 keys profile
 
 Eight pages for a Stream Deck XL, offered by Stream Deck when the plugin is installed (or
-double-click `7Hills Engineering.streamDeckProfile` from the release). Each page starts with a
+double-click `7Hills XL 32 keys.streamDeckProfile` from the release). Each page starts with a
 page tile that names it, shows which page it is, and turns red when something on another page
 needs you (a system knocked out, a missile inbound).
 
@@ -47,10 +47,10 @@ needs you (a system knocked out, a missile inbound).
 | Waypoints | Every waypoint and bookmark as a key, colored by kind (operation, squad and party, personal and shared, bookmark), with distance and arrow; press one to follow it. Filter, sort, pages |
 | Voice | Org, Party, Ship, Event squad and Command in the top row, Mute all, and 23 net slots that fill with every other net 7Hills Link is in. The page tile shows who talks |
 
-## The 7Hills Side profile
+## The 7Hills 15 keys profile
 
 Four pages for a 15-key Stream Deck (MK.2, Scissor Keys, the first Stream Deck), offered by
-Stream Deck when the plugin is installed (or double-click `7Hills Side.streamDeckProfile`). On its
+Stream Deck when the plugin is installed (or double-click `7Hills 15 keys.streamDeckProfile`). On its
 side or upside down: set Stream Deck › Preferences › Devices › Device Orientation; the keys turn
 with it.
 

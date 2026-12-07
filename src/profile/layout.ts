@@ -1,7 +1,7 @@
 /**
  * The profiles the plugin ships:
- *  - 7Hills Engineering: eight pages for a Stream Deck XL (8 × 4);
- *  - 7Hills Side: four pages for a 15-key Stream Deck (5 × 3: MK.2, Scissor Keys, the first
+ *  - 7Hills XL 32 keys: eight pages for a Stream Deck XL (8 × 4);
+ *  - 7Hills 15 keys: four pages for a 15-key Stream Deck (5 × 3: MK.2, Scissor Keys, the first
  *    Stream Deck). Turned on its side or upside down it still works: Stream Deck's own
  *    Device Orientation setting turns the keys with it.
  *
@@ -111,7 +111,7 @@ export const PAGES: Page[] = [
 	},
 ];
 
-/** 7Hills Side: a 15-key Stream Deck (5 × 3) beside the main one. */
+/** 7Hills 15 keys: a 15-key Stream Deck (5 × 3) beside the main one. */
 export const SIDE_COLS = 5;
 export const SIDE_ROWS = 3;
 const SIDE_NAMES = ["FLIGHT", "ON FOOT", "CREW", "VOICE"];
@@ -162,6 +162,6 @@ export type Profile = {
 };
 
 export const PROFILES: Profile[] = [
-	{ name: "7Hills Engineering", model: "20GAT9901", cols: COLS, rows: ROWS, pages: PAGES },
-	{ name: "7Hills Side", model: "20GBA9901", cols: SIDE_COLS, rows: SIDE_ROWS, pages: SIDE_PAGES },
+	{ name: "7Hills XL 32 keys", model: "20GAT9901", cols: COLS, rows: ROWS, pages: PAGES },
+	{ name: "7Hills 15 keys", model: "20GBA9901", cols: SIDE_COLS, rows: SIDE_ROWS, pages: SIDE_PAGES },
 ];
