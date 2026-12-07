@@ -1,5 +1,5 @@
 /**
- * Writes the profiles the plugin ships (7Hills Engineering for a Stream Deck XL, 7Hills Side
+ * Writes the profiles the plugin ships (7Hills XL 32 keys for a Stream Deck XL, 7Hills 15 keys
  * for a 15-key Stream Deck) from src/profile/layout.ts, in the format Stream Deck 7 exports
  * (checked against a profile exported from 7.6.1): a zip with package.json and
  * Profiles/<profile>.sdProfile/{manifest.json, Profiles/<page>/manifest.json}.

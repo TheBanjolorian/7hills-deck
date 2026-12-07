@@ -1,5 +1,5 @@
 /**
- * Draws every page of the profiles (7Hills Engineering, 7Hills Side) with a made-up ship in a
+ * Draws every page of the profiles (7Hills XL 32 keys, 7Hills 15 keys) with a made-up ship in a
  * fight, as PNGs in dist/preview/: for the README, the news post and a quick look at the keys.
  *
  *   npx tsx scripts/preview.ts
@@ -108,7 +108,7 @@ if (process.argv[1] && process.argv[1].endsWith("preview.ts")) {
 	const s = demoState();
 	navState.selected = "wp:1";
 	for (const profile of PROFILES) {
-		const prefix = profile.name === "7Hills Side" ? "side-" : "";
+		const prefix = profile.name === "7Hills 15 keys" ? "side-" : "";
 		profile.pages.forEach((p, i) => {
 			const file = path.join(out, `${prefix}${String(i + 1).padStart(2, "0")}-${p.name.toLowerCase().replace(/\s+/g, "-")}`);
 			fs.writeFileSync(file + ".svg", pageSvg(i, s, profile));
