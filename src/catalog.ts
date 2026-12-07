@@ -822,7 +822,6 @@ export const VOICE: Item[] = [
 	{ id: "voice.ship", label: "SHIP", group: "Voice: always here", hint: "Everyone in the same ship as you (7Hills Link 0.18.0). Dimmed when you are not in one. Hold to talk." },
 	{ id: "voice.squad", label: "EVENT SQUAD", group: "Voice: always here", hint: "Your event squad. Dimmed when you are in none. Hold to talk." },
 	{ id: "voice.command", label: "COMMAND", group: "Voice: always here", hint: "The event's Command net, for event leads and squad leads. Hold to talk." },
-	{ id: "voice.direct", label: "DIRECT", group: "Voice: always here", hint: "Sends to the people ticked in 7Hills Link, or replies to the last caller. Hold to talk." },
 	...Array.from({ length: 24 }, (_, i): Item => ({
 		id: `voice.slot.${i + 1}`, label: `NET SLOT ${i + 1}`, group: "Voice: follows 7Hills Link",
 		hint: "Shows the next net 7Hills Link is in that no fixed key on this deck shows: squadrons, Squadron Leads, your groups. A new net fills the next free slot by itself. The last slot turns into MORE when there are more nets than slots.",

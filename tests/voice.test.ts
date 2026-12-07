@@ -93,3 +93,14 @@ test("waypoint arrow: one key that points the way", () => {
 	const v = STATUS.find((x) => x.id === "wp.arrow")!.view(s);
 	assert.ok(v.glyph && "↑↗→↘↓↙←↖".includes(v.glyph), JSON.stringify(v));
 });
+
+test("send keys from People in Link fill the first slots, labelled SEND; there is no Direct key", () => {
+	const v = payload([net("sq:a", "squadron", { home: true }), net("send:a1", "send", { label: "Vexa, Zedian" }), net("org", "org")]);
+	const m = assignVoice(["voice.org", "voice.slot.1", "voice.slot.2"], v);
+	assert.equal(kindOf(m, "voice.slot.1"), "send:a1");
+	assert.equal(kindOf(m, "voice.slot.2"), "sq:a");
+	const look = voiceView({ kind: "net", net: v.nets[1] }, v, false);
+	assert.equal(look.label, "SEND");
+	assert.equal(look.value, "VEXA, ZEDIAN");
+	assert.ok(!STATUS.some((s: { id: string }) => s.id === "voice.direct"));
+});

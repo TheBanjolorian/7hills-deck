@@ -99,13 +99,14 @@ export const PAGES: Page[] = [
 		],
 	},
 	{
-		// The fixed nets keep their place; slots 1–22 fill with every other net 7Hills Link is in.
+		// The fixed nets keep their place; slots 1–23 fill with every other net 7Hills Link is in
+		// (send keys from People first).
 		name: NAMES[7],
 		cells: [
-			tile(7), vo("voice.org"), vo("voice.party"), vo("voice.ship"), vo("voice.squad"), vo("voice.command"), vo("voice.direct"), vo("voice.mute"),
-			...Array.from({ length: 8 }, (_, i) => slot(i + 1)),
-			...Array.from({ length: 8 }, (_, i) => slot(i + 9)),
-			PREV, ...Array.from({ length: 6 }, (_, i) => slot(i + 17)), NEXT,
+			tile(7), vo("voice.org"), vo("voice.party"), vo("voice.ship"), vo("voice.squad"), vo("voice.command"), slot(1), vo("voice.mute"),
+			...Array.from({ length: 8 }, (_, i) => slot(i + 2)),
+			...Array.from({ length: 8 }, (_, i) => slot(i + 10)),
+			PREV, ...Array.from({ length: 6 }, (_, i) => slot(i + 18)), NEXT,
 		],
 	},
 ];
@@ -145,8 +146,8 @@ export const SIDE_PAGES: Page[] = [
 		name: SIDE_NAMES[3],
 		cells: [
 			sideTile(3), vo("voice.org"), vo("voice.party"), vo("voice.squad"), vo("voice.command"),
-			vo("voice.direct"), slot(1), slot(2), slot(3), slot(4),
-			PREV, slot(5), slot(6), vo("voice.mute"), NEXT,
+			slot(1), slot(2), slot(3), slot(4), slot(5),
+			PREV, slot(6), slot(7), vo("voice.mute"), NEXT,
 		],
 	},
 ];

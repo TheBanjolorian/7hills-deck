@@ -149,7 +149,7 @@ export class Hub {
 		if (slot.kind !== "net") return;
 		const net = slot.net;
 		if (!v?.on) return;
-		if (!net.can_talk) return this.flashMessage(id, { label: "VOICE", value: "LISTEN ONLY", sub: net.type === "direct" ? "nobody ticked" : "your rank listens here", tone: "off" }, 1500);
+		if (!net.can_talk) return this.flashMessage(id, { label: "VOICE", value: "LISTEN ONLY", sub: "your rank listens here", tone: "off" }, 1500);
 		if (net.on === false) return this.flashMessage(id, { label: "VOICE", value: "NET OFF", sub: "switch it on in Link", tone: "off" }, 1500);
 		this.releaseVoice(id);
 		const send = () => void this.feed.post("/v1/voice/ptt", { net: net.id, down: true });

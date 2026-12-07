@@ -1080,6 +1080,12 @@ window.DECK_CATALOG = {
    "hint": "Your party's net. Dimmed when you are not in a party. Hold to talk."
   },
   {
+   "id": "voice.ship",
+   "label": "SHIP",
+   "group": "Voice: always here",
+   "hint": "Everyone in the same ship as you (7Hills Link 0.18.0). Dimmed when you are not in one. Hold to talk."
+  },
+  {
    "id": "voice.squad",
    "label": "EVENT SQUAD",
    "group": "Voice: always here",
@@ -1090,12 +1096,6 @@ window.DECK_CATALOG = {
    "label": "COMMAND",
    "group": "Voice: always here",
    "hint": "The event's Command net, for event leads and squad leads. Hold to talk."
-  },
-  {
-   "id": "voice.direct",
-   "label": "DIRECT",
-   "group": "Voice: always here",
-   "hint": "Sends to the people ticked in 7Hills Link, or replies to the last caller. Hold to talk."
   },
   {
    "id": "voice.slot.1",

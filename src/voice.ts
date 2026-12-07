@@ -2,10 +2,10 @@
  * Voice keys: the nets 7Hills Link is in, as talk keys that follow Link by themselves.
  *
  * A plugin cannot add keys to a Stream Deck, so a page holds places instead:
- *  - fixed keys (Org, Party, Ship, Event squad, Command, Direct) always show that net, so the
+ *  - fixed keys (Org, Party, Ship, Event squad, Command) always show that net, so the
  *    talk key for it is always in the same spot, dimmed while there is no such net;
- *  - net slots 1, 2, 3… take every other net in a fixed order (squadrons with the home one
- *    first, Squadron Leads, own groups), and the nets a fixed key on the same deck already
+ *  - net slots 1, 2, 3… take every other net in a fixed order (send keys from People in
+ *    7Hills Link, squadrons with the home one first, Squadron Leads, own groups), and the nets a fixed key on the same deck already
  *    shows are left out. A new net or group in Link shows up in the next free slot within a
  *    second, and one that goes away frees its slot.
  *  - when there are more nets than slots, the last slot turns into MORE and steps through.
@@ -23,17 +23,16 @@ export const FIXED: Record<string, string> = {
 	"voice.ship": "ship",
 	"voice.squad": "event_squad",
 	"voice.command": "command",
-	"voice.direct": "direct",
 };
 export const SLOTS = 24;
 export const MUTE = "voice.mute";
 
 /** The order slots are filled in; Link's own order within a type. */
-const ORDER = ["party", "ship", "event_squad", "command", "org", "direct", "squadron", "squadron_leads", "group"];
+const ORDER = ["party", "ship", "event_squad", "command", "send", "org", "squadron", "squadron_leads", "group"];
 
 const TYPE_LABEL: Record<string, string> = {
 	org: "ORG", party: "PARTY", ship: "SHIP", event_squad: "SQUAD", command: "COMMAND", squadron: "SQUADRON",
-	squadron_leads: "SQN LEADS", group: "GROUP", direct: "DIRECT",
+	squadron_leads: "SQN LEADS", group: "GROUP", send: "SEND",
 };
 /** What a fixed key says while there is no such net. */
 const NONE_TEXT: Record<string, [string, string]> = {
@@ -42,7 +41,6 @@ const NONE_TEXT: Record<string, [string, string]> = {
 	ship: ["SHIP", "not in a ship"],
 	event_squad: ["SQUAD", "no event squad"],
 	command: ["COMMAND", "not in command"],
-	direct: ["DIRECT", "not on 7Net"],
 };
 
 export type VoiceSlot =
@@ -131,7 +129,7 @@ export function voiceView(slot: VoiceSlot | undefined, voice: VoicePayload | nul
 	const pan = PAN[n.pan ?? ""] ?? "";
 	const base = n.type === "squadron" ? `SQN${n.tag ? ` · ${String(n.tag).toUpperCase().slice(0, 4)}` : ""}${n.home ? " ★" : ""}` : type;
 	const label = base + pan;
-	const value = n.type === "direct" ? "DIRECT" : short(String(n.label || type).toUpperCase(), 18);
+	const value = short(String(n.label || type).toUpperCase(), 18);
 	const talking = (n.talking ?? []).filter(Boolean);
 	const color = okColor(n.color);
 	if (n.on === false) return { label, value, sub: "off in Link", tone: "off" };
@@ -139,7 +137,6 @@ export function voiceView(slot: VoiceSlot | undefined, voice: VoicePayload | nul
 	if (n.me || (held && n.can_talk)) return { label, value, sub: "● SENDING", tone: "alarm" };
 	if (talking.length) return { label, value, sub: talking.length > 1 ? `${short(talking[0], 14)} +${talking.length - 1}` : short(talking[0], 18), tone: "ok", bar: 1 };
 	if (n.state && !["connected", "waiting"].includes(n.state)) return { label, value, sub: n.state === "failed" ? "can't connect" : "connecting…", tone: "off" };
-	if (n.type === "direct") return { label, value, sub: short(n.sub || (n.can_talk ? "hold to send" : "not allowed"), 19), tone: n.can_talk ? "info" : "off" };
 	if (!n.can_talk) return { label, value, sub: "listen only", tone: "off" };
 	return { label, value, sub: "hold to talk", tone: "info", colors: color ? ["#0F1A24", color, "#9FD8FF"] : undefined };
 }

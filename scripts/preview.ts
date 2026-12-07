@@ -65,7 +65,7 @@ export function demoState(): GameState {
 			{ id: "squadron:2", type: "squadron", label: "Black Wolves", tag: "BW", color: "#F0B443", can_talk: false, on: true, talking: [], state: "connected" },
 			{ id: "squadron_leads", type: "squadron_leads", label: "Squadron Leads", can_talk: true, on: true, talking: [], state: "connected" },
 			{ id: "group:1", type: "group", label: "Miners", can_talk: true, on: true, talking: [], state: "connected" },
-			{ id: "direct:me", type: "direct", label: "Direct", can_talk: true, on: true, talking: [], state: "connected", sub: "Reply to Vexa" },
+			{ id: "send:a1b2c3d4", type: "send", label: "Vexa, Zedian", can_talk: true, on: true, talking: [], state: "connected", sub: "Send" },
 		],
 	};
 	s.bars = { class_name: "AEGS_Sabre_Firebird", supply: 20, plants: [{ size: 2, bars: 10, name: "JS-500" }, { size: 2, bars: 10, name: "JS-500" }], max: { engines: 6, weapons: 6, shields: 5, coolers: 3, quantum: 2, radar: 1, life_support: 1, gravity: 1 } };
