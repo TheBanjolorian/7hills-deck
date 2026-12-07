@@ -41,9 +41,12 @@ jobs:
           files: |
             dist/space.7hills.deck.streamDeckPlugin
             space.7hills.deck.sdPlugin/profiles/7Hills Engineering.streamDeckProfile
+            space.7hills.deck.sdPlugin/profiles/7Hills Side.streamDeckProfile
           body: |
             Stream Deck plugin for Star Citizen, fed by 7Hills Link (0.12.3 or later for waypoint guidance).
 
             Install: double-click `space.7hills.deck.streamDeckPlugin` (Stream Deck 7.1 or later, Windows).
-            Profile: Stream Deck offers the 7Hills Engineering profile (Stream Deck XL, seven pages) when the plugin is installed; or double-click `7Hills.Engineering.streamDeckProfile`.
+            Profiles: Stream Deck offers 7Hills Engineering (Stream Deck XL, eight pages) and 7Hills Side (15-key Stream Deck, four pages) when the plugin is installed; or double-click `7Hills.Engineering.streamDeckProfile` / `7Hills.Side.streamDeckProfile`.
+
+            Voice keys need 7Hills Link 0.17.2 or later.
             Download: https://github.com/TheBanjolorian/7hills-deck/releases/latest/download/space.7hills.deck.streamDeckPlugin

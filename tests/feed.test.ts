@@ -19,11 +19,21 @@ const until = async (ok: () => boolean, ms = 5000) => {
 
 /** Stand-in for 7Hills Link's deckfeed.py. */
 function fakeLink(key: string) {
-	const seen: { auth?: string; ua?: string }[] = [];
+	const seen: { auth?: string; ua?: string; path?: string; body?: string }[] = [];
 	const server = http.createServer((req, res) => {
-		seen.push({ auth: req.headers.authorization, ua: req.headers["user-agent"] });
+		const hit: (typeof seen)[number] = { auth: req.headers.authorization, ua: req.headers["user-agent"], path: req.url };
+		seen.push(hit);
 		if (req.headers.authorization !== `Bearer ${key}`) {
 			res.writeHead(401).end();
+			return;
+		}
+		if (req.method === "POST") {
+			let body = "";
+			req.on("data", (c) => (body += c));
+			req.on("end", () => {
+				hit.body = body;
+				res.writeHead(204).end();
+			});
 			return;
 		}
 		res.writeHead(200, { "Content-Type": "text/event-stream" });
@@ -32,6 +42,7 @@ function fakeLink(key: string) {
 		send("status", { channel: "PTU", telemetry: true, linked: true });
 		send("frame", { actor: { state: { locomotion: "ON_FOOT" } } });
 		send("view", { party: { id: "p", name: "Nightfall" }, my_ship_id: null });
+		send("voice", { on: true, deaf: false, nets: [{ id: "org", type: "org", label: "Org", can_talk: true, on: true, talking: ["Vexa"] }] });
 	});
 	return new Promise<{ port: number; seen: typeof seen; close: () => void }>((resolve) =>
 		server.listen(0, "127.0.0.1", () => resolve({ port: (server.address() as any).port, seen, close: () => server.closeAllConnections?.() ?? server.close() })),
@@ -66,7 +77,14 @@ test("reads deck.json, sends the key, gets status, frame and view", async () => 
 	await until(() => f.state === "connected" && f.view != null && f.frame != null);
 	assert.equal(f.status.channel, "PTU");
 	assert.equal(f.view?.party?.name, "Nightfall");
-	assert.equal(link.seen[0].ua, "7HillsDeck/0.3.0");
+	assert.equal(link.seen[0].ua, "7HillsDeck/0.4.0");
+	await until(() => f.voice != null);
+	assert.deepEqual(f.voice?.nets[0].talking, ["Vexa"]);
+	// A talk key: posted to Link with the same key.
+	assert.equal(await f.post("/v1/voice/ptt", { net: "org", down: true }), true);
+	const ptt = link.seen.find((x) => x.path === "/v1/voice/ptt");
+	assert.equal(ptt?.auth, "Bearer k1");
+	assert.deepEqual(JSON.parse(ptt?.body ?? "{}"), { net: "org", down: true });
 });
 
 test("a newer Link API: old_link", async () => {

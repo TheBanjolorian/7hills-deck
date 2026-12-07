@@ -1,6 +1,6 @@
 /**
- * Draws every page of the 7Hills Engineering profile with a made-up ship in a fight, as
- * PNGs in dist/preview/: for the README, the news post and a quick look at the key style.
+ * Draws every page of the profiles (7Hills Engineering, 7Hills Side) with a made-up ship in a
+ * fight, as PNGs in dist/preview/: for the README, the news post and a quick look at the keys.
  *
  *   npx tsx scripts/preview.ts
  */
@@ -8,8 +8,8 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { navState } from "../src/catalog.js";
-import { cellView } from "../src/profile/cells.js";
-import { COLS, PAGES, ROWS } from "../src/profile/layout.js";
+import { cellView, pageViews } from "../src/profile/cells.js";
+import { COLS, PAGES, PROFILES, ROWS, type Profile } from "../src/profile/layout.js";
 import { renderKey } from "../src/render/key.js";
 import { Tracker, type GameState } from "../src/state/model.js";
 
@@ -46,7 +46,27 @@ export function demoState(): GameState {
 	s.doors = { locked: true, open: false };
 	s.preset = { index: 1, name: "Full guns" };
 	s.gimbalsLocked = true;
-	s.crew = { party: "Nightfall", shipLabel: "AEGS Sabre Firebird", aboard: 2, reportedBy: null, parked: false, ageS: 0, stations: [] } as GameState["crew"];
+	s.crew = {
+		party: "Nightfall", shipLabel: "AEGS Sabre Firebird", aboard: 4, reportedBy: null, parked: false, ageS: 0, stations: [],
+		people: [
+			{ userId: "u1", name: "Crimsonbanshee", seat: "copilot", guns: 2, ready: 2 },
+			{ userId: "u2", name: "Zedian", seat: "turret_left", guns: 2, ready: 1 },
+			{ userId: "u3", name: "Vexa", seat: null, guns: 0, ready: 0 },
+		],
+	};
+	s.voice = {
+		on: true, deaf: false,
+		nets: [
+			{ id: "party:1", type: "party", label: "Party", can_talk: true, on: true, talking: ["Crimsonbanshee"], state: "connected", pan: "left" },
+			{ id: "org", type: "org", label: "Org", can_talk: true, on: true, talking: [], state: "connected" },
+			{ id: "event_squad:1", type: "event_squad", label: "Alpha", color: "#1D9E75", can_talk: true, on: true, talking: [], state: "connected", pan: "right" },
+			{ id: "squadron:1", type: "squadron", label: "Hellcats", tag: "HC", color: "#E24B4A", home: true, can_talk: true, on: true, me: true, talking: [], state: "connected" },
+			{ id: "squadron:2", type: "squadron", label: "Black Wolves", tag: "BW", color: "#F0B443", can_talk: false, on: true, talking: [], state: "connected" },
+			{ id: "squadron_leads", type: "squadron_leads", label: "Squadron Leads", can_talk: true, on: true, talking: [], state: "connected" },
+			{ id: "group:1", type: "group", label: "Miners", can_talk: true, on: true, talking: [], state: "connected" },
+			{ id: "direct:me", type: "direct", label: "Direct", can_talk: true, on: true, talking: [], state: "connected", sub: "Reply to Vexa" },
+		],
+	};
 	s.bars = { class_name: "AEGS_Sabre_Firebird", supply: 20, plants: [{ size: 2, bars: 10, name: "JS-500" }, { size: 2, bars: 10, name: "JS-500" }], max: { engines: 6, weapons: 6, shields: 5, coolers: 3, quantum: 2, radar: 1, life_support: 1, gravity: 1 } };
 	s.nav = {
 		where: { place_id: "nyx/nyx1", pos: { body: "nyx1", lat: 10, lon: 20, hdg: 41, r: 1100 } },
@@ -66,14 +86,15 @@ const KEY = 144;
 const GAP = 14;
 const PAD = 22;
 
-export function pageSvg(i: number, s: GameState): string {
-	const w = PAD * 2 + COLS * KEY + (COLS - 1) * GAP;
-	const h = PAD * 2 + ROWS * KEY + (ROWS - 1) * GAP;
+export function pageSvg(i: number, s: GameState, profile: Profile = PROFILES[0]): string {
+	const { cols, rows } = profile;
+	const w = PAD * 2 + cols * KEY + (cols - 1) * GAP;
+	const h = PAD * 2 + rows * KEY + (rows - 1) * GAP;
 	const parts = [`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><rect width="${w}" height="${h}" rx="28" fill="#0C0E11"/>`];
-	PAGES[i].cells.forEach((c, n) => {
-		const x = PAD + (n % COLS) * (KEY + GAP);
-		const y = PAD + Math.floor(n / COLS) * (KEY + GAP);
-		const svg = renderKey(cellView(c, s, true)).replace(/^<svg[^>]*>/, "").replace(/<\/svg>$/, "");
+	pageViews(profile.pages[i], s, true).forEach((v, n) => {
+		const x = PAD + (n % cols) * (KEY + GAP);
+		const y = PAD + Math.floor(n / cols) * (KEY + GAP);
+		const svg = renderKey(v).replace(/^<svg[^>]*>/, "").replace(/<\/svg>$/, "");
 		parts.push(`<g transform="translate(${x} ${y})">${svg}</g>`);
 	});
 	parts.push("</svg>");
@@ -85,12 +106,15 @@ if (process.argv[1] && process.argv[1].endsWith("preview.ts")) {
 	fs.mkdirSync(out, { recursive: true });
 	const s = demoState();
 	navState.selected = "wp:1";
-	PAGES.forEach((p, i) => {
-		const file = path.join(out, `${String(i + 1).padStart(2, "0")}-${p.name.toLowerCase().replace(/\s+/g, "-")}`);
-		fs.writeFileSync(file + ".svg", pageSvg(i, s));
-		execFileSync("rsvg-convert", ["-w", "1400", "-o", file + ".png", file + ".svg"]);
-		console.log(file + ".png");
-	});
+	for (const profile of PROFILES) {
+		const prefix = profile.name === "7Hills Side" ? "side-" : "";
+		profile.pages.forEach((p, i) => {
+			const file = path.join(out, `${prefix}${String(i + 1).padStart(2, "0")}-${p.name.toLowerCase().replace(/\s+/g, "-")}`);
+			fs.writeFileSync(file + ".svg", pageSvg(i, s, profile));
+			execFileSync("rsvg-convert", ["-w", profile.cols > 5 ? "1400" : "900", "-o", file + ".png", file + ".svg"]);
+			console.log(file + ".png");
+		});
+	}
 }
 
 /** A page as /deck lays it out on an upright phone: 4 × 8, the left half above the right half. */

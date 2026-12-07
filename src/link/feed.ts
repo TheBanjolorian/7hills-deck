@@ -12,7 +12,7 @@ import os from "node:os";
 import path from "node:path";
 
 export const API = 1;
-export const USER_AGENT = "7HillsDeck/0.3.0";
+export const USER_AGENT = "7HillsDeck/0.4.0";
 
 export type LinkStatus = {
 	version?: string;
@@ -75,6 +75,32 @@ export type Where = {
 	space?: { sys: string; x: number; y: number; z: number; seen_s?: number };
 };
 
+/** One voice net as 7Hills Link lists it for the deck (voicenet.py deck_payload). */
+export type VoiceNet = {
+	id: string;
+	/** org, party, event_squad, command, squadron, squadron_leads, group, direct. */
+	type: string;
+	label: string;
+	tag?: string | null;
+	color?: string | null;
+	/** The member's home squadron. */
+	home?: boolean | null;
+	can_talk?: boolean | null;
+	/** The member is sending on it now. */
+	me?: boolean | null;
+	talking?: string[] | null;
+	/** Switched on in Link (Org, squadrons and Squadron Leads can be switched off). */
+	on?: boolean | null;
+	/** Link 0.17.2: which earcup, the connection, how many are in it, the line under the name. */
+	pan?: "left" | "both" | "right" | null;
+	state?: string | null;
+	people?: number | null;
+	sub?: string | null;
+};
+
+/** Voice in 7Hills Link (0.16.0 and later): on, everything muted, and the nets. */
+export type VoicePayload = { on: boolean; deaf: boolean; nets: VoiceNet[] };
+
 export function linkDir(): string {
 	if (process.env.SEVENHILLS_LINK_DIR) return process.env.SEVENHILLS_LINK_DIR;
 	const base = process.env.LOCALAPPDATA;
@@ -121,6 +147,9 @@ export class LinkFeed extends EventEmitter {
 	frameAt = 0;
 	view: PartyView | null = null;
 	where: Where | null = null;
+	/** Voice nets from Link; null when Link has no voice (older than 0.16.0). */
+	voice: VoicePayload | null = null;
+	private file: DeckFile | null = null;
 	private abort: AbortController | null = null;
 	private timer: NodeJS.Timeout | null = null;
 	private stopped = false;
@@ -134,6 +163,26 @@ export class LinkFeed extends EventEmitter {
 		this.stopped = true;
 		if (this.timer) clearTimeout(this.timer);
 		this.abort?.abort();
+	}
+
+	/**
+	 * Tells Link something from a key (a voice talk key held or let go). Same key as the feed;
+	 * false when Link is not there or said no.
+	 */
+	async post(route: string, body: Record<string, unknown>): Promise<boolean> {
+		const file = this.file ?? readDeckFile();
+		if (!file || this.state !== "connected") return false;
+		try {
+			const res = await fetch(`http://127.0.0.1:${file.port}${route}`, {
+				method: "POST",
+				headers: { Authorization: `Bearer ${file.key}`, "User-Agent": USER_AGENT, "Content-Type": "application/json" },
+				body: JSON.stringify(body),
+				signal: AbortSignal.timeout(2000),
+			});
+			return res.ok;
+		} catch {
+			return false;
+		}
 	}
 
 	private set(state: FeedState): void {
@@ -159,6 +208,7 @@ export class LinkFeed extends EventEmitter {
 			this.clear("old_link");
 			return this.retry(10000);
 		}
+		this.file = file;
 		this.abort = new AbortController();
 		try {
 			const res = await fetch(`http://127.0.0.1:${file.port}/v1/stream`, {
@@ -185,6 +235,7 @@ export class LinkFeed extends EventEmitter {
 		this.frame = null;
 		this.view = null;
 		this.where = null;
+		this.voice = null;
 		this.status = {};
 		this.set(state);
 		this.emit("change");
@@ -203,6 +254,7 @@ export class LinkFeed extends EventEmitter {
 			this.frameAt = Date.now();
 		} else if (event === "view") this.view = v;
 		else if (event === "where") this.where = v;
+		else if (event === "voice") this.voice = v && Array.isArray(v.nets) ? v : null;
 		else if (event === "hello" && typeof v?.api === "number" && v.api > API) this.set("old_link");
 		this.emit("change");
 	}

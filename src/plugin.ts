@@ -1,5 +1,5 @@
 import streamDeck from "@elgato/streamdeck";
-import { ActionKey, StatusKey, SwitchKey } from "./actions/keys.js";
+import { ActionKey, StatusKey, SwitchKey, VoiceKey } from "./actions/keys.js";
 import { lastDetect } from "./game/install.js";
 import { hub } from "./hub.js";
 
@@ -9,6 +9,10 @@ let lastFeed = "";
 streamDeck.actions.registerAction(new StatusKey());
 streamDeck.actions.registerAction(new SwitchKey());
 streamDeck.actions.registerAction(new ActionKey());
+streamDeck.actions.registerAction(new VoiceKey());
+
+// Which decks are plugged in, so a log shows which profile fits which deck.
+streamDeck.devices.onDeviceDidConnect((ev) => streamDeck.logger.info(`deck: ${ev.device.name} type=${ev.device.type} ${ev.device.size.columns}x${ev.device.size.rows}`));
 
 let lastLine = "";
 hub.game.on("status", (s) => {

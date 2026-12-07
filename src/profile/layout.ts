@@ -1,13 +1,18 @@
 /**
- * The 7Hills Engineering profile: seven pages for a Stream Deck XL (8 × 4).
+ * The profiles the plugin ships:
+ *  - 7Hills Engineering: eight pages for a Stream Deck XL (8 × 4);
+ *  - 7Hills Side: four pages for a 15-key Stream Deck (5 × 3: MK.2, Scissor Keys, the first
+ *    Stream Deck). Turned on its side or upside down it still works: Stream Deck's own
+ *    Device Orientation setting turns the keys with it.
  *
- * One source for the profile file the plugin ships, the preview images and the full-screen
- * web view on 7Net, so all three show the same keys in the same places.
+ * One source for the profile files, the preview images and the full-screen web view on
+ * 7Net, so all of them show the same keys in the same places.
  */
 export type Cell =
 	| { a: "status"; item: string; custom?: string }
 	| { a: "switch"; item: string }
 	| { a: "action"; item: string }
+	| { a: "voice"; item: string }
 	| { a: "next" }
 	| { a: "prev" }
 	| null;
@@ -20,11 +25,13 @@ export const ROWS = 4;
 const st = (item: string, custom?: string): Cell => ({ a: "status", item, custom });
 const swi = (item: string): Cell => ({ a: "switch", item });
 const act = (item: string): Cell => ({ a: "action", item });
+const vo = (item: string): Cell => ({ a: "voice", item });
+const slot = (n: number): Cell => vo(`voice.slot.${n}`);
 const NEXT: Cell = { a: "next" };
 const PREV: Cell = { a: "prev" };
 const __ = null;
 
-const NAMES = ["ENGINEERING", "POWER", "COMBAT", "POWER BARS", "SHIELDS", "WAYPOINT", "WAYPOINTS"];
+const NAMES = ["ENGINEERING", "POWER", "COMBAT", "POWER BARS", "SHIELDS", "WAYPOINT", "WAYPOINTS", "VOICE"];
 const tile = (i: number) => st("page", `${NAMES[i]} ${i + 1}/${NAMES.length}`);
 
 export const PAGES: Page[] = [
@@ -91,4 +98,69 @@ export const PAGES: Page[] = [
 			PREV, st("wp.listprev"), __, __, __, __, st("wp.listnext"), NEXT,
 		],
 	},
+	{
+		// The fixed nets keep their place; slots 1–22 fill with every other net 7Hills Link is in.
+		name: NAMES[7],
+		cells: [
+			tile(7), vo("voice.org"), vo("voice.party"), vo("voice.squad"), vo("voice.command"), vo("voice.direct"), __, vo("voice.mute"),
+			...Array.from({ length: 8 }, (_, i) => slot(i + 1)),
+			...Array.from({ length: 8 }, (_, i) => slot(i + 9)),
+			PREV, ...Array.from({ length: 6 }, (_, i) => slot(i + 17)), NEXT,
+		],
+	},
+];
+
+/** 7Hills Side: a 15-key Stream Deck (5 × 3) beside the main one. */
+export const SIDE_COLS = 5;
+export const SIDE_ROWS = 3;
+const SIDE_NAMES = ["FLIGHT", "ON FOOT", "CREW", "VOICE"];
+const sideTile = (i: number) => st("page", `${SIDE_NAMES[i]} ${i + 1}/${SIDE_NAMES.length}`);
+
+export const SIDE_PAGES: Page[] = [
+	{
+		name: SIDE_NAMES[0],
+		cells: [
+			sideTile(0), st("ship"), st("mode"), st("shield.cross"), st("hull"),
+			st("threat"), st("lasthit"), st("cm"), st("wp.arrow"), st("fuel.qt"),
+			PREV, st("crew"), st("speed"), st("body.heart"), NEXT,
+		],
+	},
+	{
+		name: SIDE_NAMES[1],
+		cells: [
+			sideTile(1), st("state"), st("body.health"), st("body.oxygen"), st("body.heart"),
+			st("body.temp"), st("env.air"), st("env.outside"), st("env.radiation"), st("env.gravity"),
+			PREV, st("body.thirst"), st("body.hunger"), st("wp.arrow"), NEXT,
+		],
+	},
+	{
+		name: SIDE_NAMES[2],
+		cells: [
+			sideTile(2), st("crew"), st("ship"), st("mode"), st("shiphealth"),
+			st("crew.1"), st("crew.2"), st("crew.3"), st("crew.4"), st("crew.5"),
+			PREV, st("crew.6"), st("crew.7"), st("crew.8"), NEXT,
+		],
+	},
+	{
+		name: SIDE_NAMES[3],
+		cells: [
+			sideTile(3), vo("voice.org"), vo("voice.party"), vo("voice.squad"), vo("voice.command"),
+			vo("voice.direct"), slot(1), slot(2), slot(3), slot(4),
+			PREV, slot(5), slot(6), vo("voice.mute"), NEXT,
+		],
+	},
+];
+
+export type Profile = {
+	name: string;
+	/** As the profile file names the deck (checked against a profile exported from Stream Deck 7.6.1 for the XL). */
+	model: string;
+	cols: number;
+	rows: number;
+	pages: Page[];
+};
+
+export const PROFILES: Profile[] = [
+	{ name: "7Hills Engineering", model: "20GAT9901", cols: COLS, rows: ROWS, pages: PAGES },
+	{ name: "7Hills Side", model: "20GBA9901", cols: SIDE_COLS, rows: SIDE_ROWS, pages: SIDE_PAGES },
 ];

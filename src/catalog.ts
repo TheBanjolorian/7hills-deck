@@ -139,6 +139,10 @@ export const PAGE_COLORS: Record<string, [string, string, string]> = {
 	SHIELDS: ["#1A2E44", "#5B8FD6", "#D2E4FF"],
 	WAYPOINT: ["#1E2A2E", "#7FA3AD", "#DCEFF3"],
 	WAYPOINTS: ["#1E2A2E", "#7FA3AD", "#DCEFF3"],
+	VOICE: ["#2E2A16", "#F0B443", "#FBEBC8"],
+	FLIGHT: ["#1C2A3A", "#6AA7E0", "#CFE6FF"],
+	"ON FOOT": ["#1A2E22", "#5DCAA5", "#D3F3E6"],
+	CREW: ["#2A2350", "#7F77DD", "#E4DDFF"],
 };
 export function parsePage(custom: string | undefined): { name: string; i: number; n: number } {
 	const m = /^(.*?)\s+(\d+)\s*\/\s*(\d+)\s*$/.exec(String(custom ?? "").trim());
@@ -173,6 +177,8 @@ function MORE_STATUS(): StatusItem[] {
 				if (s.ship && s.lights.misl.level === "major") sub = "MISSILE INBOUND";
 				else if (s.ship && off && p.name !== "POWER") sub = `POWER ${off} OFF`;
 				else if (s.ship && f.lit.length && p.name !== "ENGINEERING") sub = `${f.lit.length} FAULT${f.lit.length > 1 ? "S" : ""}`;
+				const talker = p.name === "VOICE" && !sub ? s.voice?.nets.find((n) => n.talking?.length) : undefined;
+				if (talker) return { label: "", value: p.name, sub: `${talker.talking![0]} · ${String(talker.label).toUpperCase()}`.slice(0, 19), tone, colors, dots: p.n > 1 ? { i: p.i, n: p.n } : undefined };
 				return { label: "", value: p.name, sub, tone, colors: sub ? [colors[0], "#E2483F", colors[2]] : colors, dots: p.n > 1 ? { i: p.i, n: p.n } : undefined };
 			},
 		},
@@ -349,6 +355,20 @@ function NAV_STATUS(): StatusItem[] {
 		},
 	});
 	return [
+		{
+			id: "wp.arrow", label: "WAYPOINT ARROW", group: "Waypoint", hint: "One key for small decks: an arrow the way to turn and the distance. Press for the next waypoint.",
+			view(s) {
+				const g = followed(s);
+				if (!g) return none;
+				if (g.arrived) return { label: "WAYPOINT", value: "HERE", sub: short(g.target.name.toUpperCase(), 18), tone: "ok" };
+				if (g.mode === "body" && g.turn != null) {
+					const a = Math.abs(Math.round(g.turn));
+					return { label: "", value: "", glyph: ARROWS[dirOf(g.turn)], sub: `${g.km != null ? distanceText(g.km) : "–"}${a > 10 ? ` · ${a}°` : ""}`, tone: turnTone(g), flash: a > 120 };
+				}
+				return { label: "WAYPOINT", value: g.km != null && (g.mode === "body" || g.mode === "space") ? distanceText(g.km) : "–", sub: whereLine(g), tone: g.mode === "elsewhere" || g.mode === "nopos" ? "off" : "info" };
+			},
+			press: (s) => navState.step(s.nav.targets, 1),
+		},
 		{
 			id: "wp.center", label: "WAYPOINT CENTER", group: "Waypoint", hint: "The middle of the arrows: distance to the followed waypoint.",
 			view(s) {
@@ -576,6 +596,15 @@ export const STATUS: StatusItem[] = [
 			return { label: "CREW", value: `${s.crew.aboard} ABOARD`, sub: s.crew.party, tone: s.crew.parked ? "off" : "info" };
 		},
 	},
+	...Array.from({ length: 8 }, (_, i): StatusItem => ({
+		id: `crew.${i + 1}`, label: `CREWMATE ${i + 1}`, group: "Crew", hint: "One crewmate aboard your party ship: name, seat and their guns. Seated first.",
+		view(s) {
+			const p = s.crew?.people?.[i];
+			if (!p) return i === 0 && !s.crew ? { label: "CREW", value: "SOLO", sub: "no party ship", tone: "off" } : { label: "", value: "", tone: "none" };
+			const seat = (p.seat ?? "aboard").replace(/_/g, " ").toUpperCase();
+			return { label: seat.length > 14 ? seat.slice(0, 13) + "…" : seat, value: p.name.toUpperCase(), sub: p.guns ? `${p.ready}/${p.guns} guns ready` : undefined, tone: s.crew?.parked ? "off" : "info" };
+		},
+	})),
 	{
 		id: "mode", label: "MODE", group: "Ship", hint: "NAV or SCM (5.0). Flashes while spooling.",
 		view(s) {
@@ -784,6 +813,20 @@ export const ACTIONS: ActionItem[] = [
 	act("emote.agree", "AGREE", "Emotes", "emote_agree"),
 	act("emote.whistle", "WHISTLE", "Emotes", "emote_whistle"),
 	act("custom", "CUSTOM", "Other", "", { hint: "Type any action name the game lists (5.0 has 112)." }),
+];
+
+/** Voice keys (voice.ts): fixed nets, net slots that follow 7Hills Link, and Mute all. */
+export const VOICE: Item[] = [
+	{ id: "voice.org", label: "ORG", group: "Voice: always here", hint: "Org net. Hold to talk." },
+	{ id: "voice.party", label: "PARTY", group: "Voice: always here", hint: "Your party's net. Dimmed when you are not in a party. Hold to talk." },
+	{ id: "voice.squad", label: "EVENT SQUAD", group: "Voice: always here", hint: "Your event squad. Dimmed when you are in none. Hold to talk." },
+	{ id: "voice.command", label: "COMMAND", group: "Voice: always here", hint: "The event's Command net, for event leads and squad leads. Hold to talk." },
+	{ id: "voice.direct", label: "DIRECT", group: "Voice: always here", hint: "Sends to the people ticked in 7Hills Link, or replies to the last caller. Hold to talk." },
+	...Array.from({ length: 24 }, (_, i): Item => ({
+		id: `voice.slot.${i + 1}`, label: `NET SLOT ${i + 1}`, group: "Voice: follows 7Hills Link",
+		hint: "Shows the next net 7Hills Link is in that no fixed key on this deck shows: squadrons, Squadron Leads, your groups. A new net fills the next free slot by itself. The last slot turns into MORE when there are more nets than slots.",
+	})),
+	{ id: "voice.mute", label: "MUTE ALL", group: "Voice", hint: "Hear nothing from any net, and press again to hear. The same as Mute all in 7Hills Link." },
 ];
 
 export const byId = <T extends Item>(list: T[], id: string | undefined): T | undefined => list.find((x) => x.id === id);
