@@ -12,7 +12,7 @@ import os from "node:os";
 import path from "node:path";
 
 export const API = 1;
-export const USER_AGENT = "7HillsDeck/0.4.0";
+export const USER_AGENT = "7HillsDeck/0.5.0";
 
 export type LinkStatus = {
 	version?: string;
@@ -99,7 +99,21 @@ export type VoiceNet = {
 };
 
 /** Voice in 7Hills Link (0.16.0 and later): on, everything muted, and the nets. */
-export type VoicePayload = { on: boolean; deaf: boolean; nets: VoiceNet[] };
+/** A friend as 7Hills Link 0.19.0 lists them for Talk to…: whether they can be sent to, and whether they talk to you now. */
+export type VoiceContact = { id: string; name: string; online: boolean; reachable: boolean; dnd: boolean; talking: boolean };
+/** Someone talking now: in a net, or to you (type "direct", `from` their profile id). */
+export type VoiceTalker = { name: string; net: string; label?: string | null; type?: string | null; color?: string | null; from?: string };
+
+export type VoicePayload = {
+	on: boolean;
+	deaf: boolean;
+	nets: VoiceNet[];
+	/** Link 0.19.0: you are sending now; you may send to people; your friends; who talks now. */
+	me?: boolean;
+	can_send?: boolean;
+	contacts?: VoiceContact[];
+	talkers?: VoiceTalker[];
+};
 
 export function linkDir(): string {
 	if (process.env.SEVENHILLS_LINK_DIR) return process.env.SEVENHILLS_LINK_DIR;

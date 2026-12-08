@@ -6,10 +6,12 @@ import { ACTIONS, byId, STATUS, SWITCHES } from "../catalog.js";
 import type { KeyView } from "../render/key.js";
 import type { GameState } from "../state/model.js";
 import { assignVoice, voiceView, type VoiceSlot } from "../voice.js";
+import { isTalkItem, talkToView, TALK_HOLD, WHO, whoView } from "../talk.js";
 import type { Cell, Page } from "./layout.js";
 
 export function cellView(c: Cell, s: GameState, actionsReady: boolean, voice?: Map<string, VoiceSlot>): KeyView {
 	if (!c) return { label: "", value: "", tone: "none" };
+	if (c.a === "voice" && isTalkItem(c.item)) return c.item === WHO ? whoView(s.voice) : talkToView(c.item === TALK_HOLD ? "hold" : "pick", null, s.voice, false, false);
 	if (c.a === "voice") return voiceView((voice ?? assignVoice([c.item], s.voice)).get(c.item), s.voice);
 	if (c.a === "next") return { label: "", value: "PAGE ›", tone: "off" };
 	if (c.a === "prev") return { label: "", value: "‹ PAGE", tone: "off" };

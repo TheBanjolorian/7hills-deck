@@ -827,6 +827,9 @@ export const VOICE: Item[] = [
 		hint: "Shows the next net 7Hills Link is in that no fixed key on this deck shows: squadrons, Squadron Leads, your groups. A new net fills the next free slot by itself. The last slot turns into MORE when there are more nets than slots.",
 	})),
 	{ id: "voice.mute", label: "MUTE ALL", group: "Voice", hint: "Hear nothing from any net, and press again to hear. The same as Mute all in 7Hills Link." },
+	{ id: "voice.talkto.pick", label: "TALK TO… (PICK, THEN TALK)", group: "Voice: talk to", hint: "Press to pick one of your groups or friends on the deck; then hold this key to talk to them. Double tap to pick again. Needs 7Hills Link 0.19.0." },
+	{ id: "voice.talkto.hold", label: "TALK TO… (HOLD ON THE LIST)", group: "Voice: talk to", hint: "Press to show your groups and friends on the deck; hold a name to talk to them. Back, or 10 seconds without a press, closes the list. Needs 7Hills Link 0.19.0." },
+	{ id: "voice.who", label: "WHO'S TALKING", group: "Voice: talk to", hint: "Who talks now and in which net, in the net's color; red while you send. Needs 7Hills Link 0.19.0." },
 ];
 
 export const byId = <T extends Item>(list: T[], id: string | undefined): T | undefined => list.find((x) => x.id === id);

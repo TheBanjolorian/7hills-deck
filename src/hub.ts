@@ -15,6 +15,7 @@ import { LinkFeed, linkDir } from "./link/feed.js";
 import { renderKey, svgDataUrl, type KeyView } from "./render/key.js";
 import { Tracker, type GameState } from "./state/model.js";
 import { assignVoice, MUTE, voiceView, type VoiceSlot } from "./voice.js";
+import { pickCellView, pickerLayout, pickerTargets, talkToView, TALK_HOLD, whoView, WHO, type PickCell, type Target } from "./talk.js";
 
 export type KeySettings = JsonObject & { item?: string; custom?: string };
 type Drawable = KeyAction<KeySettings>;
@@ -23,6 +24,22 @@ const RENDER_MS = 150;
 const FLASH_MS = 500;
 /** A held talk key is told to Link again this often; Link lets go when the repeats stop. */
 const PTT_REPEAT_MS = 1000;
+/** Talk to…: a press shorter than this is a tap; two taps this close open the picker again. */
+const TAP_MS = 300;
+const DOUBLE_TAP_MS = 450;
+/** The picker closes by itself after this long without a press. */
+const PICKER_IDLE_MS = 10_000;
+/** People picked or shown on Talk to… are told to Link again this often (Link keeps them 2 min). */
+const PREPARE_MS = 60_000;
+type Stored = { net: string; name: string; kind: "group" | "person"; id: string };
+const parseStored = (custom: unknown): Stored | null => {
+	try {
+		const v = JSON.parse(String(custom ?? ""));
+		return v && typeof v.net === "string" && typeof v.name === "string" ? v : null;
+	} catch {
+		return null;
+	}
+};
 
 /** Short texts shown on a key for a moment after a press that did not work. */
 export const RESULT_TEXT: Partial<Record<ActionResult, [string, string]>> = {
@@ -60,6 +77,10 @@ export class Hub {
 	private voicePage = new Map<string, number>();
 	/** Talk keys held down: the net they talk on, and the repeat. */
 	private held = new Map<string, { net: string; repeat: NodeJS.Timeout }>();
+	/** Talk to… and Who's talking keys (talk.ts). */
+	private talkKeys = new Map<string, { device: string; item: string; target: Stored | null; key: Drawable; downAt: number; lastTap: number }>();
+	/** The picker open on a deck: whose Talk to… key opened it, its mode and page, the last press. */
+	private picker = new Map<string, { owner: string; mode: "pick" | "hold"; page: number; at: number }>();
 
 	start(): void {
 		this.feed.on("change", () => this.refresh());
@@ -67,6 +88,8 @@ export class Hub {
 		this.game.start();
 		setInterval(() => this.draw(), RENDER_MS);
 		setInterval(() => (this.phase += 1), FLASH_MS);
+		setInterval(() => this.closeIdlePickers(), 1000);
+		setInterval(() => this.prepareTargets(), PREPARE_MS);
 	}
 
 	/**
@@ -106,6 +129,9 @@ export class Hub {
 
 	hide(id: string): void {
 		this.releaseVoice(id);
+		const t = this.talkKeys.get(id);
+		if (t && this.picker.get(t.device)?.owner === id) this.closePicker(t.device);
+		this.talkKeys.delete(id);
 		this.voiceKeys.delete(id);
 		this.targets.delete(id);
 		this.views.delete(id);
@@ -172,6 +198,168 @@ export class Hub {
 		void this.feed.post("/v1/voice/ptt", { net: h.net, down: false });
 	}
 
+	// ------------------------------------------------------------ Talk to… and Who's talking
+
+	/** A Talk to… or Who's talking key appeared or got new settings (`custom`: the picked target, JSON). */
+	showTalk(key: Drawable, device: string, item: string, custom: unknown): void {
+		const had = this.talkKeys.get(key.id);
+		this.talkKeys.set(key.id, { device, item, key, target: parseStored(custom) ?? had?.target ?? null, downAt: 0, lastTap: 0 });
+		this.show(key, (s) => {
+			const me = this.talkKeys.get(key.id);
+			if (!me) return { label: "", value: "", tone: "none" };
+			if (item === WHO) return whoView(s.voice);
+			const mode = item === TALK_HOLD ? "hold" : "pick";
+			return talkToView(mode, this.resolve(me.target, s), s.voice, this.held.has(key.id), this.picker.get(device)?.owner === key.id);
+		});
+		if (item !== WHO && item !== TALK_HOLD) this.prepareTargets();
+	}
+
+	/** The picked target as Link shows it now (reachable, talking), else as stored. */
+	private resolve(stored: Stored | null, s: GameState = this.state): Target | null {
+		if (!stored) return null;
+		const now = pickerTargets(s.voice).find((t) => t.net === stored.net);
+		return now ?? { kind: stored.kind, id: stored.id, net: stored.net, name: stored.name, ok: stored.kind === "group" ? false : true, why: stored.kind === "group" ? "group gone" : undefined, talking: false };
+	}
+
+	/** This deck's 7Hills Deck keys in reading order, for the picker. */
+	private deckKeys(device: string): string[] {
+		const keys: { id: string; row: number; col: number }[] = [];
+		for (const [id, key] of this.targets) {
+			if (key.device?.id !== device) continue;
+			const c = key.coordinates;
+			keys.push({ id, row: c?.row ?? 99, col: c?.column ?? 99 });
+		}
+		return keys.sort((a, b) => a.row - b.row || a.col - b.col).map((k) => k.id);
+	}
+
+	private pickerCells(device: string): { cells: Map<string, PickCell>; shown: Target[]; page: number } | null {
+		const p = this.picker.get(device);
+		if (!p) return null;
+		const keys = this.deckKeys(device).filter((k) => k !== p.owner);
+		const lay = pickerLayout(keys, pickerTargets(this.state.voice), p.page);
+		p.page = lay.page;
+		lay.cells.set(p.owner, { kind: "back" });
+		return lay;
+	}
+
+	private openPicker(device: string, owner: string, mode: "pick" | "hold"): void {
+		this.picker.set(device, { owner, mode, page: 0, at: Date.now() });
+		this.redraw();
+		this.prepareShown(device);
+	}
+
+	private closePicker(device: string): void {
+		for (const [id, h] of this.held) if (this.targets.get(id)?.device?.id === device && h.net !== this.talkKeys.get(id)?.target?.net) this.releaseVoice(id);
+		this.picker.delete(device);
+		this.redraw();
+	}
+
+	private closeIdlePickers(): void {
+		const now = Date.now();
+		for (const [device, p] of this.picker) {
+			const holding = [...this.held.keys()].some((id) => this.targets.get(id)?.device?.id === device);
+			if (!holding && now - p.at > PICKER_IDLE_MS) this.closePicker(device);
+		}
+	}
+
+	/** Join the inboxes of the people the picker shows (hold mode), so a press talks at once. */
+	private prepareShown(device: string): void {
+		const lay = this.pickerCells(device);
+		const ids = (lay?.shown ?? []).filter((t) => t.kind === "person" && t.ok).map((t) => t.id);
+		if (ids.length && this.picker.get(device)?.mode === "hold") void this.feed.post("/v1/voice/prepare", { ids });
+	}
+
+	/** Keep the people picked on Talk to… keys joined in Link. */
+	private prepareTargets(): void {
+		const ids = [...this.talkKeys.values()].map((k) => k.target).filter((t): t is Stored => !!t && t.kind === "person").map((t) => t.id);
+		if (ids.length) void this.feed.post("/v1/voice/prepare", { ids: [...new Set(ids)] });
+	}
+
+	/** The picker is open on this key's deck: the press is for the picker. True when handled. */
+	async pickerDown(id: string): Promise<boolean> {
+		const key = this.targets.get(id);
+		const device = key?.device?.id;
+		const p = device ? this.picker.get(device) : undefined;
+		if (!device || !p) return false;
+		p.at = Date.now();
+		const lay = this.pickerCells(device)!;
+		const c = lay.cells.get(id);
+		if (!c || c.kind === "empty" || c.kind === "page") return true;
+		if (c.kind === "back") { this.closePicker(device); return true; }
+		if (c.kind === "prev" || c.kind === "next") {
+			p.page += c.kind === "next" ? 1 : -1;
+			this.redraw();
+			this.prepareShown(device);
+			return true;
+		}
+		const t = c.t;
+		if (!t.ok) { this.flashMessage(id, { label: t.kind === "group" ? "GROUP" : "FRIEND", value: t.name.toUpperCase().slice(0, 14), sub: t.why ?? "can't send", tone: "off" }, 1500); return true; }
+		if (p.mode === "pick") {
+			const owner = this.talkKeys.get(p.owner);
+			if (owner) {
+				owner.target = { net: t.net, name: t.name, kind: t.kind, id: t.id };
+				void owner.key.setSettings({ item: owner.item, custom: JSON.stringify(owner.target) }).catch(() => undefined);
+				if (t.kind === "person") void this.feed.post("/v1/voice/prepare", { ids: [t.id] });
+			}
+			this.closePicker(device);
+			return true;
+		}
+		await this.talk(id, t.net);
+		return true;
+	}
+
+	/** A key went up while the picker is open: stop talking from it. True when handled. */
+	pickerUp(id: string): boolean {
+		const device = this.targets.get(id)?.device?.id;
+		if (!device || !this.picker.has(device)) return false;
+		if (this.talkKeys.has(id) && this.picker.get(device)!.owner === id) return true;
+		this.releaseVoice(id);
+		const p = this.picker.get(device);
+		if (p) p.at = Date.now();
+		return true;
+	}
+
+	/** Talk to… key down. */
+	async pressTalk(id: string): Promise<void> {
+		const me = this.talkKeys.get(id);
+		if (!me || me.item === WHO) return;
+		const v = this.state.voice;
+		const open = this.picker.get(me.device);
+		if (open) { this.closePicker(me.device); return; }
+		if (!v?.on || !v.contacts) return this.flashMessage(id, { label: "VOICE", value: "UPDATE", sub: "7Hills Link 0.19.0", tone: "warn" });
+		if (me.item === TALK_HOLD || !me.target) return this.openPicker(me.device, id, me.item === TALK_HOLD ? "hold" : "pick");
+		// Pick mode with a target: a second tap right after a tap opens the picker instead.
+		if (Date.now() - me.lastTap < DOUBLE_TAP_MS) { me.lastTap = 0; return this.openPicker(me.device, id, "pick"); }
+		me.downAt = Date.now();
+		const t = this.resolve(me.target);
+		if (!t?.ok) return this.flashMessage(id, { label: "TALK TO", value: "→ " + me.target.name.toUpperCase().slice(0, 12), sub: t?.why ?? "can't send", tone: "off" }, 1500);
+		await this.talk(id, t.net);
+	}
+
+	/** Talk to… key up. */
+	releaseTalk(id: string): void {
+		const me = this.talkKeys.get(id);
+		if (!me) return;
+		if (me.downAt) {
+			if (Date.now() - me.downAt < TAP_MS) me.lastTap = Date.now();
+			me.downAt = 0;
+		}
+		this.releaseVoice(id);
+	}
+
+	/** Start talking from a key on a net ("group:…", "to:<profile id>", or any net), repeated while held. */
+	private async talk(id: string, net: string): Promise<void> {
+		this.releaseVoice(id);
+		const send = () => void this.feed.post("/v1/voice/ptt", { net, down: true });
+		this.held.set(id, { net, repeat: setInterval(send, PTT_REPEAT_MS) });
+		this.drawn.delete(id);
+		const ok = await this.feed.post("/v1/voice/ptt", { net, down: true });
+		if (!ok && this.held.has(id)) {
+			this.releaseVoice(id);
+			this.flashMessage(id, { label: "VOICE", value: "NOT SENT", sub: "7Hills Link?", tone: "warn" });
+		}
+	}
+
 	flashMessage(id: string, view: KeyView, ms = 2500): void {
 		this.overlays.set(id, { view, until: Date.now() + ms });
 	}
@@ -179,10 +367,15 @@ export class Hub {
 	private draw(): void {
 		if (!this.live && this.state.live) this.refresh(); // frames stopped
 		const now = Date.now();
+		const pickers = new Map<string, Map<string, PickCell>>();
+		for (const device of this.picker.keys()) pickers.set(device, this.pickerCells(device)?.cells ?? new Map());
 		for (const [id, key] of this.targets) {
 			const ov = this.overlays.get(id);
 			if (ov && ov.until < now) this.overlays.delete(id);
-			const view = ov && ov.until >= now ? ov.view : this.views.get(id)?.(this.state);
+			const pick = key.device?.id ? pickers.get(key.device.id) : undefined;
+			const view = ov && ov.until >= now ? ov.view
+				: pick ? pickCellView(pick.get(id), this.held.has(id), this.picker.get(key.device.id)!.mode)
+					: this.views.get(id)?.(this.state);
 			if (!view) continue;
 			const svg = renderKey(view, this.phase);
 			if (this.drawn.get(id) === svg) continue;

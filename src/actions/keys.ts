@@ -15,6 +15,7 @@ import type { ActionResult } from "../game/client.js";
 import { hub, RESULT_TEXT, type KeySettings } from "../hub.js";
 import type { KeyView } from "../render/key.js";
 import { isVoiceItem } from "../voice.js";
+import { isTalkItem } from "../talk.js";
 
 const unset = (label: string): KeyView => ({ label, value: "PICK", sub: "choose in settings", tone: "none" });
 
@@ -76,7 +77,8 @@ export class StatusKey extends DeckKey {
 		hub.show(key, (s) => (item.id === "page" ? null : linkProblem(s, item.label)) ?? item.view(s, opts));
 	}
 	/** Waypoint keys act on a press (follow, next, list); the others show only. */
-	override onKeyDown(ev: KeyDownEvent<KeySettings>): void {
+	override async onKeyDown(ev: KeyDownEvent<KeySettings>): Promise<void> {
+		if (await hub.pickerDown(ev.action.id)) return;
 		const item = byId(STATUS, this.settings(ev).item);
 		if (!item?.press) return;
 		item.press(hub.state);
@@ -106,6 +108,7 @@ export class SwitchKey extends DeckKey {
 		});
 	}
 	override async onKeyDown(ev: KeyDownEvent<KeySettings>): Promise<void> {
+		if (await hub.pickerDown(ev.action.id)) return;
 		const item = byId(SWITCHES, this.settings(ev).item);
 		if (!item) return;
 		const id = ev.action.id;
@@ -147,6 +150,7 @@ export class ActionKey extends DeckKey {
 		});
 	}
 	override async onKeyDown(ev: KeyDownEvent<KeySettings>): Promise<void> {
+		if (await hub.pickerDown(ev.action.id)) return;
 		const item = this.item(this.settings(ev));
 		if (!item) return;
 		const id = ev.action.id;
@@ -165,6 +169,7 @@ export class ActionKey extends DeckKey {
 		if (!item.holdable) await report(id, item.label, await hub.trigger(item.action), () => hub.trigger(item.action));
 	}
 	override async onKeyUp(ev: KeyUpEvent<KeySettings>): Promise<void> {
+		if (hub.pickerUp(ev.action.id)) return;
 		const item = this.item(this.settings(ev));
 		const id = ev.action.id;
 		const t = this.confirm.get(id);
@@ -190,13 +195,18 @@ export class VoiceKey extends DeckKey {
 	protected kind = "voice";
 	protected draw(key: KeyAction<KeySettings>, settings: KeySettings): void {
 		const item = byId(VOICE, settings.item);
+		if (item && isTalkItem(item.id)) return hub.showTalk(key, key.device.id, item.id, settings.custom);
 		if (!item || !isVoiceItem(item.id)) return hub.show(key, () => unset("VOICE"));
 		hub.showVoice(key, key.device.id, item.id);
 	}
 	override async onKeyDown(ev: KeyDownEvent<KeySettings>): Promise<void> {
+		if (isTalkItem(this.settings(ev).item)) return hub.pressTalk(ev.action.id);
+		if (await hub.pickerDown(ev.action.id)) return;
 		await hub.pressVoice(ev.action.id);
 	}
 	override onKeyUp(ev: KeyUpEvent<KeySettings>): void {
+		if (isTalkItem(this.settings(ev).item)) return hub.releaseTalk(ev.action.id);
+		if (hub.pickerUp(ev.action.id)) return;
 		hub.releaseVoice(ev.action.id);
 	}
 }
