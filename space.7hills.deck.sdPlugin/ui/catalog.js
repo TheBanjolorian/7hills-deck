@@ -1242,6 +1242,36 @@ window.DECK_CATALOG = {
    "hint": "Shows the next net 7Hills Link is in that no fixed key on this deck shows: squadrons, Squadron Leads, your groups. A new net fills the next free slot by itself. The last slot turns into MORE when there are more nets than slots."
   },
   {
+   "id": "voice.allsquads",
+   "label": "ALL SQUADS",
+   "group": "Voice: always here",
+   "hint": "For the lead and co-hosts of an event: hold to be heard in every squad of it at once. Set its button once in 7Hills Link (Voice › All squads); dimmed until then. Needs 7Hills Link 0.24.0."
+  },
+  {
+   "id": "voice.active.talk",
+   "label": "ACTIVE: TALK",
+   "group": "Voice: active channel",
+   "hint": "Hold to talk in the active channel, the one picked in 7Hills Link. Shows its name. Needs 7Hills Link 0.25.0."
+  },
+  {
+   "id": "voice.active.prev",
+   "label": "ACTIVE: PREVIOUS CHANNEL",
+   "group": "Voice: active channel",
+   "hint": "Makes the previous net you may talk in the active channel. Needs 7Hills Link 0.25.0."
+  },
+  {
+   "id": "voice.active.next",
+   "label": "ACTIVE: NEXT CHANNEL",
+   "group": "Voice: active channel",
+   "hint": "Makes the next net you may talk in the active channel. Needs 7Hills Link 0.25.0."
+  },
+  {
+   "id": "voice.ai",
+   "label": "7NET AI (HOLD TO ASK)",
+   "group": "Voice",
+   "hint": "Hold, ask the 7Net AI, let go: the answer is read in your headphones by 7Hills Link. Shows how many questions are left in the 24 hours. Works with Voice off. Needs 7Hills Link 0.25.0."
+  },
+  {
    "id": "voice.mute",
    "label": "MUTE ALL",
    "group": "Voice",

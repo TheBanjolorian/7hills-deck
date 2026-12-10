@@ -26,6 +26,22 @@ export const FIXED: Record<string, string> = {
 };
 export const SLOTS = 24;
 export const MUTE = "voice.mute";
+/**
+ * 0.6.0 (7Hills Link 0.25.0):
+ *  - All squads: the event lead's send to every squad, always in the same spot (Link lists it as
+ *    the net "event:all" once its button is set there);
+ *  - Active: talk in whichever net is the active channel in Link, and step Previous / Next;
+ *  - AI: hold to ask the 7Net AI, as the AI talk key in Link.
+ */
+export const ALL_SQUADS = "voice.allsquads";
+export const ALL_SQUADS_NET = "event:all";
+export const ACTIVE_TALK = "voice.active.talk";
+export const ACTIVE_PREV = "voice.active.prev";
+export const ACTIVE_NEXT = "voice.active.next";
+export const AI = "voice.ai";
+/** The net id Link takes for "the active channel" in /v1/voice/ptt. */
+export const ACTIVE_NET = "active";
+const ACTIVE: Record<string, "talk" | "prev" | "next"> = { [ACTIVE_TALK]: "talk", [ACTIVE_PREV]: "prev", [ACTIVE_NEXT]: "next" };
 
 /** The order slots are filled in; Link's own order within a type. */
 const ORDER = ["party", "ship", "event_squad", "command", "send", "org", "squadron", "squadron_leads", "group"];
@@ -41,6 +57,7 @@ const NONE_TEXT: Record<string, [string, string]> = {
 	ship: ["SHIP", "not in a ship"],
 	event_squad: ["SQUAD", "no event squad"],
 	command: ["COMMAND", "not in command"],
+	event_all: ["ALL SQUADS", "set it in Link"],
 };
 
 export type VoiceSlot =
@@ -48,13 +65,16 @@ export type VoiceSlot =
 	| { kind: "none"; type: string }
 	| { kind: "empty" }
 	| { kind: "more"; page: number; pages: number; hidden: number }
-	| { kind: "mute" };
+	| { kind: "mute" }
+	| { kind: "active"; what: "talk" | "prev" | "next" }
+	| { kind: "ai" };
 
 export const slotNumber = (item: string): number | null => {
 	const m = /^voice\.slot\.(\d+)$/.exec(item);
 	return m ? Number(m[1]) : null;
 };
-export const isVoiceItem = (item: string | undefined): boolean => Boolean(item && (item in FIXED || item === MUTE || slotNumber(item) != null));
+export const isVoiceItem = (item: string | undefined): boolean =>
+	Boolean(item && (item in FIXED || item === MUTE || item === ALL_SQUADS || item === AI || item in ACTIVE || slotNumber(item) != null));
 
 /** Nets in slot order: by type, the home squadron first, else as Link lists them. */
 export function ordered(nets: VoiceNet[]): VoiceNet[] {
@@ -73,8 +93,16 @@ export function assignVoice(items: string[], voice: VoicePayload | null, page = 
 	const out = new Map<string, VoiceSlot>();
 	const nets = ordered(voice?.nets ?? []);
 	const taken = new Set<string>();
+	// All squads has a key of its own on this deck: it keeps that spot and takes no net slot.
+	if (items.includes(ALL_SQUADS)) {
+		const all = nets.find((n) => n.id === ALL_SQUADS_NET);
+		if (all) taken.add(all.id);
+		out.set(ALL_SQUADS, all ? { kind: "net", net: all } : { kind: "none", type: "event_all" });
+	}
 	for (const item of items) {
 		if (item === MUTE) out.set(item, { kind: "mute" });
+		if (item === AI) out.set(item, { kind: "ai" });
+		if (item in ACTIVE) out.set(item, { kind: "active", what: ACTIVE[item] });
 		const type = FIXED[item];
 		if (!type) continue;
 		const net = nets.find((n) => n.type === type && !taken.has(n.id));
@@ -117,14 +145,21 @@ export function voiceView(slot: VoiceSlot | undefined, voice: VoicePayload | nul
 			? { label: "VOICE", value: "MUTED", sub: "press to hear", tone: "alarm" }
 			: { label: "VOICE", value: "MUTE ALL", sub: "hear nothing", tone: "off" };
 	}
+	if (slot.kind === "ai") return aiView(voice, held);
 	if (!voice) return { label: "VOICE", value: "NO VOICE", sub: "update 7Hills Link", tone: "off" };
 	if (!voice.on) return { label: "VOICE", value: "VOICE OFF", sub: "7Hills Link › Voice", tone: "off" };
+	if (slot.kind === "active") return activeView(slot.what, voice, held);
 	if (slot.kind === "more") return { label: "NETS", value: "MORE ›", sub: `${slot.page + 1} / ${slot.pages} · ${slot.hidden} more`, tone: "info" };
 	if (slot.kind === "none") {
 		const [value, sub] = NONE_TEXT[slot.type] ?? [slot.type.toUpperCase(), "none now"];
 		return { label: "", value, sub, tone: "off" };
 	}
 	const n = slot.net;
+	if (n.id === ALL_SQUADS_NET) {
+		// Sending only: nobody is heard here. `people` is how many squads it reaches.
+		if (n.me || held) return { label: "EVENT", value: "ALL SQUADS", sub: "● SENDING", tone: "alarm" };
+		return { label: "EVENT", value: "ALL SQUADS", sub: n.people ? `${n.people} ${n.people === 1 ? "squad" : "squads"} · hold` : "hold to talk", tone: "info", colors: ["#241A08", "#F0B443", "#FFD98A"] };
+	}
 	const type = TYPE_LABEL[n.type] ?? n.type.toUpperCase();
 	const pan = PAN[n.pan ?? ""] ?? "";
 	const base = n.type === "squadron" ? `SQN${n.tag ? ` · ${String(n.tag).toUpperCase().slice(0, 4)}` : ""}${n.home ? " ★" : ""}` : type;
@@ -139,4 +174,34 @@ export function voiceView(slot: VoiceSlot | undefined, voice: VoicePayload | nul
 	if (n.state && !["connected", "waiting"].includes(n.state)) return { label, value, sub: n.state === "failed" ? "can't connect" : "connecting…", tone: "off" };
 	if (!n.can_talk) return { label, value, sub: "listen only", tone: "off" };
 	return { label, value, sub: "hold to talk", tone: "info", colors: color ? ["#0F1A24", color, "#9FD8FF"] : undefined };
+}
+
+/** The Active keys: talk in the active channel, or step to the previous / next one. */
+function activeView(what: "talk" | "prev" | "next", voice: VoicePayload, held: boolean): KeyView {
+	const a = voice.active;
+	if (!a) return { label: "ACTIVE", value: "UPDATE", sub: "7Hills Link 0.25.0", tone: "off" };
+	if (!a.on) return { label: "ACTIVE", value: "OFF", sub: "on in Link › Voice", tone: "off" };
+	const name = a.label ? short(String(a.label).toUpperCase(), 18) : "NO CHANNEL";
+	if (what !== "talk") return { label: "CHANNEL", value: what === "prev" ? "‹ PREV" : "NEXT ›", sub: name, tone: a.net ? "info" : "off" };
+	if (!a.net) return { label: "ACTIVE", value: "NO CHANNEL", sub: "none to talk in", tone: "off" };
+	const net = voice.nets.find((n) => n.id === a.net);
+	if (held || net?.me) return { label: "ACTIVE", value: name, sub: "● SENDING", tone: "alarm" };
+	if (voice.deaf) return { label: "ACTIVE", value: name, sub: "muted", tone: "off" };
+	const talking = (net?.talking ?? []).filter(Boolean);
+	if (talking.length) return { label: "ACTIVE", value: name, sub: short(talking[0], 18), tone: "ok", bar: 1 };
+	return { label: "ACTIVE", value: name, sub: "hold to talk", tone: "info", colors: ["#241A08", "#F0B443", "#FFD98A"] };
+}
+
+/** The AI key: hold to ask the 7Net AI through 7Hills Link. Works with Voice off in Link. */
+function aiView(voice: VoicePayload | null, held: boolean): KeyView {
+	const ai = voice?.ai;
+	if (!ai) return { label: "7NET AI", value: "UPDATE", sub: "7Hills Link 0.25.0", tone: "off" };
+	if (!ai.allowed) return { label: "7NET AI", value: "NOT HERE", sub: short(ai.error || "not for your rank", 18), tone: "off" };
+	if (!ai.can_listen) return { label: "7NET AI", value: "NO MIC", sub: "Windows only", tone: "off" };
+	if (held || ai.phase === "listening") return { label: "7NET AI", value: "LISTENING", sub: "let go to ask", tone: "alarm" };
+	if (ai.phase === "hearing" || ai.phase === "thinking") return { label: "7NET AI", value: "THINKING", sub: "looking it up", tone: "warn" };
+	if (ai.phase === "speaking") return { label: "7NET AI", value: "SPEAKING", sub: "hold to ask again", tone: "ok" };
+	if (ai.left === 0) return { label: "7NET AI", value: "NONE LEFT", sub: "24 h limit", tone: "off" };
+	const left = typeof ai.left === "number" && typeof ai.total === "number" ? `${ai.left} of ${ai.total} left` : "hold to ask";
+	return { label: "7NET AI", value: "ASK", sub: left, tone: "info" };
 }

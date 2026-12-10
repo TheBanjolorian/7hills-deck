@@ -99,14 +99,16 @@ export const PAGES: Page[] = [
 		],
 	},
 	{
-		// The fixed nets keep their place; slots 1–23 fill with every other net 7Hills Link is in
-		// (send keys from People first).
+		// 0.6.0. Row 1: the fixed nets, always in the same place, All squads and Mute all.
+		// Row 2: what you steer with (the active channel, the 7Net AI, Talk to…), then net slots.
+		// Rows 3–4: slots 1–17 fill with every other net 7Hills Link is in (send keys from People
+		// first, then squadrons, Squadron Leads, groups); the last turns into MORE when they do not fit.
 		name: NAMES[7],
 		cells: [
-			tile(7), vo("voice.org"), vo("voice.party"), vo("voice.ship"), vo("voice.squad"), vo("voice.command"), slot(1), vo("voice.mute"),
-			...Array.from({ length: 8 }, (_, i) => slot(i + 2)),
-			...Array.from({ length: 8 }, (_, i) => slot(i + 10)),
-			PREV, ...Array.from({ length: 6 }, (_, i) => slot(i + 18)), NEXT,
+			tile(7), vo("voice.org"), vo("voice.party"), vo("voice.ship"), vo("voice.squad"), vo("voice.command"), vo("voice.allsquads"), vo("voice.mute"),
+			vo("voice.active.talk"), vo("voice.active.prev"), vo("voice.active.next"), vo("voice.ai"), vo("voice.talkto.hold"), slot(1), slot(2), slot(3),
+			...Array.from({ length: 8 }, (_, i) => slot(i + 4)),
+			PREV, ...Array.from({ length: 6 }, (_, i) => slot(i + 12)), NEXT,
 		],
 	},
 ];
@@ -145,9 +147,10 @@ export const SIDE_PAGES: Page[] = [
 	{
 		name: SIDE_NAMES[3],
 		cells: [
-			sideTile(3), vo("voice.org"), vo("voice.party"), vo("voice.squad"), vo("voice.command"),
-			slot(1), slot(2), slot(3), slot(4), slot(5),
-			PREV, slot(6), slot(7), vo("voice.mute"), NEXT,
+			// 0.6.0. No net slots: squadrons and groups are reached with the active channel (‹ ›).
+			sideTile(3), vo("voice.party"), vo("voice.ship"), vo("voice.squad"), vo("voice.command"),
+			vo("voice.active.talk"), vo("voice.active.prev"), vo("voice.active.next"), vo("voice.allsquads"), vo("voice.org"),
+			PREV, vo("voice.talkto.hold"), vo("voice.ai"), vo("voice.mute"), NEXT,
 		],
 	},
 ];

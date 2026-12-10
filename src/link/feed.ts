@@ -12,7 +12,7 @@ import os from "node:os";
 import path from "node:path";
 
 export const API = 1;
-export const USER_AGENT = "7HillsDeck/0.5.0";
+export const USER_AGENT = "7HillsDeck/0.6.0";
 
 export type LinkStatus = {
 	version?: string;
@@ -113,6 +113,9 @@ export type VoicePayload = {
 	can_send?: boolean;
 	contacts?: VoiceContact[];
 	talkers?: VoiceTalker[];
+	/** Link 0.25.0: the active channel (the net Active talk talks in), and the 7Net AI's talk key. */
+	active?: { on: boolean; net: string | null; label: string | null };
+	ai?: { allowed: boolean; can_listen: boolean; phase: string; left: number | null; total: number | null; error: string | null };
 };
 
 export function linkDir(): string {
