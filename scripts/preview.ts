@@ -74,6 +74,18 @@ export function demoState(): GameState {
 		active: { on: true, net: "party:1", label: "Party" },
 		ai: { allowed: true, can_listen: true, phase: "idle", left: 26, total: 30, error: null },
 	};
+	// The Executive Hangar, 30 minutes into charging: one light green, opens in an hour and a half.
+	s.timers = {
+		now: Date.parse("2026-12-10T19:30:00Z"),
+		timers: [{
+			key: "exec-hangar", name: "Executive Hangar", status: "confirmed", drift_ms: 699, anchor_at: "2026-12-10T19:00:00Z",
+			phases: [
+				{ key: "charging", label: "Charging", seconds: 7200, state: "closed", steps: 5 },
+				{ key: "open", label: "Open", seconds: 3600, state: "open", steps: 5 },
+				{ key: "reset", label: "Reset", seconds: 300, state: "closed" },
+			],
+		}],
+	};
 	s.bars = { class_name: "AEGS_Sabre_Firebird", supply: 20, plants: [{ size: 2, bars: 10, name: "JS-500" }, { size: 2, bars: 10, name: "JS-500" }], max: { engines: 6, weapons: 6, shields: 5, coolers: 3, quantum: 2, radar: 1, life_support: 1, gravity: 1 } };
 	s.nav = {
 		where: { place_id: "nyx/nyx1", pos: { body: "nyx1", lat: 10, lon: 20, hdg: 41, r: 1100 } },

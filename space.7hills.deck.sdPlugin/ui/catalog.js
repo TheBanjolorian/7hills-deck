@@ -810,6 +810,108 @@ window.DECK_CATALOG = {
    "label": "GRAVITY",
    "group": "Power bars",
    "hint": "Most bars this group can take (stock fit), and whether it is on. Where the pips are set is not in the telemetry."
+  },
+  {
+   "id": "timer.state",
+   "label": "HANGAR: OPEN / CLOSED",
+   "group": "Executive Hangar",
+   "hint": "Open (green) or closed (red), with the countdown to the change. From 7Net's timer through 7Hills Link 0.26.0."
+  },
+  {
+   "id": "timer.opens",
+   "label": "HANGAR: OPENS AT",
+   "group": "Executive Hangar",
+   "hint": "When it opens next, in this PC's local time."
+  },
+  {
+   "id": "timer.closes",
+   "label": "HANGAR: CLOSES AT",
+   "group": "Executive Hangar",
+   "hint": "When the open window (this one or the next) closes, in this PC's local time."
+  },
+  {
+   "id": "timer.phase",
+   "label": "HANGAR: PHASE",
+   "group": "Executive Hangar",
+   "hint": "Charging, open or reset, and which light it is on."
+  },
+  {
+   "id": "timer.nextlight",
+   "label": "HANGAR: NEXT LIGHT CHANGE",
+   "group": "Executive Hangar",
+   "hint": "Countdown to the next light turning green or red."
+  },
+  {
+   "id": "timer.status",
+   "label": "HANGAR: TIMER CONFIRMED?",
+   "group": "Executive Hangar",
+   "hint": "Whether someone has confirmed the timer in the game since the last patch. Unsure: the times may be off."
+  },
+  {
+   "id": "timer.light.1",
+   "label": "HANGAR: LIGHT 1",
+   "group": "Executive Hangar",
+   "hint": "One of the five lights: red or green, as on the hangar."
+  },
+  {
+   "id": "timer.light.2",
+   "label": "HANGAR: LIGHT 2",
+   "group": "Executive Hangar",
+   "hint": "One of the five lights: red or green, as on the hangar."
+  },
+  {
+   "id": "timer.light.3",
+   "label": "HANGAR: LIGHT 3",
+   "group": "Executive Hangar",
+   "hint": "One of the five lights: red or green, as on the hangar."
+  },
+  {
+   "id": "timer.light.4",
+   "label": "HANGAR: LIGHT 4",
+   "group": "Executive Hangar",
+   "hint": "One of the five lights: red or green, as on the hangar."
+  },
+  {
+   "id": "timer.light.5",
+   "label": "HANGAR: LIGHT 5",
+   "group": "Executive Hangar",
+   "hint": "One of the five lights: red or green, as on the hangar."
+  },
+  {
+   "id": "timer.next.1",
+   "label": "HANGAR: COMING OPENING 1",
+   "group": "Executive Hangar",
+   "hint": "A coming opening: the day and the time in this PC's local time, and how long until then."
+  },
+  {
+   "id": "timer.next.2",
+   "label": "HANGAR: COMING OPENING 2",
+   "group": "Executive Hangar",
+   "hint": "A coming opening: the day and the time in this PC's local time, and how long until then."
+  },
+  {
+   "id": "timer.next.3",
+   "label": "HANGAR: COMING OPENING 3",
+   "group": "Executive Hangar",
+   "hint": "A coming opening: the day and the time in this PC's local time, and how long until then."
+  },
+  {
+   "id": "timer.next.4",
+   "label": "HANGAR: COMING OPENING 4",
+   "group": "Executive Hangar",
+   "hint": "A coming opening: the day and the time in this PC's local time, and how long until then."
+  },
+  {
+   "id": "timer.next.5",
+   "label": "HANGAR: COMING OPENING 5",
+   "group": "Executive Hangar",
+   "hint": "A coming opening: the day and the time in this PC's local time, and how long until then."
+  },
+  {
+   "id": "timer.next.6",
+   "label": "HANGAR: COMING OPENING 6",
+   "group": "Executive Hangar",
+   "hint": "A coming opening: the day and the time in this PC's local time, and how long until then."
   }
  ],
  "switch": [

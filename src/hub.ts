@@ -107,6 +107,7 @@ export class Hub {
 		s.nav = { targets: this.feed.view?.nav ?? [], where: this.feed.where };
 		s.bars = this.feed.view?.power ?? null;
 		s.voice = this.feed.voice;
+		s.timers = this.feed.timers;
 		this.state = s;
 	}
 

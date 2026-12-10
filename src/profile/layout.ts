@@ -1,7 +1,7 @@
 /**
  * The profiles the plugin ships:
- *  - 7Hills XL 32 keys: eight pages for a Stream Deck XL (8 × 4);
- *  - 7Hills 15 keys: four pages for a 15-key Stream Deck (5 × 3: MK.2, Scissor Keys, the first
+ *  - 7Hills XL 32 keys: nine pages for a Stream Deck XL (8 × 4);
+ *  - 7Hills 15 keys: five pages for a 15-key Stream Deck (5 × 3: MK.2, Scissor Keys, the first
  *    Stream Deck). Turned on its side or upside down it still works: Stream Deck's own
  *    Device Orientation setting turns the keys with it.
  *
@@ -31,7 +31,7 @@ const NEXT: Cell = { a: "next" };
 const PREV: Cell = { a: "prev" };
 const __ = null;
 
-const NAMES = ["ENGINEERING", "POWER", "COMBAT", "POWER BARS", "SHIELDS", "WAYPOINT", "WAYPOINTS", "VOICE"];
+const NAMES = ["ENGINEERING", "POWER", "COMBAT", "POWER BARS", "SHIELDS", "WAYPOINT", "WAYPOINTS", "VOICE", "HANGAR"];
 const tile = (i: number) => st("page", `${NAMES[i]} ${i + 1}/${NAMES.length}`);
 
 export const PAGES: Page[] = [
@@ -111,12 +111,24 @@ export const PAGES: Page[] = [
 			PREV, ...Array.from({ length: 6 }, (_, i) => slot(i + 11)), NEXT,
 		],
 	},
+	{
+		// 0.7.0: the Executive Hangar's timer from 7Net. Row 1: open or closed with the countdown,
+		// when it opens and closes (local time), the phase, the next light change, confirmed or not.
+		// Row 2: the five lights, red or green. Row 3: the six coming openings.
+		name: NAMES[8],
+		cells: [
+			tile(8), st("timer.state"), st("timer.opens"), st("timer.closes"), st("timer.phase"), st("timer.nextlight"), st("timer.status"), __,
+			...Array.from({ length: 5 }, (_, i) => st(`timer.light.${i + 1}`)), __, __, __,
+			...Array.from({ length: 6 }, (_, i) => st(`timer.next.${i + 1}`)), __, __,
+			PREV, __, __, __, __, __, __, NEXT,
+		],
+	},
 ];
 
 /** 7Hills 15 keys: a 15-key Stream Deck (5 × 3) beside the main one. */
 export const SIDE_COLS = 5;
 export const SIDE_ROWS = 3;
-const SIDE_NAMES = ["FLIGHT", "ON FOOT", "CREW", "VOICE"];
+const SIDE_NAMES = ["FLIGHT", "ON FOOT", "CREW", "VOICE", "HANGAR"];
 const sideTile = (i: number) => st("page", `${SIDE_NAMES[i]} ${i + 1}/${SIDE_NAMES.length}`);
 
 export const SIDE_PAGES: Page[] = [
@@ -152,6 +164,15 @@ export const SIDE_PAGES: Page[] = [
 			vo("voice.active.talk"), vo("voice.active.prev"), vo("voice.active.next"), vo("voice.allsquads"), vo("voice.org"),
 			// 0.6.1: Squadron Leads where Talk to… was; Talk to… can be put on any key by hand.
 			PREV, vo("voice.sqnleads"), vo("voice.ai"), vo("voice.mute"), NEXT,
+		],
+	},
+	{
+		// 0.7.0: the Executive Hangar. Row 1 the state and times, row 2 the five lights, row 3 coming openings.
+		name: SIDE_NAMES[4],
+		cells: [
+			sideTile(4), st("timer.state"), st("timer.opens"), st("timer.nextlight"), st("timer.status"),
+			...Array.from({ length: 5 }, (_, i) => st(`timer.light.${i + 1}`)),
+			PREV, st("timer.next.1"), st("timer.next.2"), st("timer.next.3"), NEXT,
 		],
 	},
 ];
