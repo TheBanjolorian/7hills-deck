@@ -29,6 +29,8 @@ Stream Deck and restart the game once. Until then those keys say **ACTIONS OFF**
 | Voice: All squads | (0.6.0, Link 0.24.0) For the lead and co-hosts of an event: hold to be heard in every squad of it at once. Sending only. Set its button once in 7Hills Link (Voice › All squads); the key is dimmed until then and takes no net slot. |
 | Voice: Active channel | (0.6.0, Link 0.25.0) **Active: talk** talks in the active channel, the one picked in 7Hills Link, and shows its name and who talks there; **Previous** and **Next** step through the nets you may talk in. On a small deck this reaches every squadron and group without a key each. |
 | Voice: 7Net AI | (0.6.0, Link 0.25.0) Hold, ask, let go: 7Hills Link sends the question to the 7Net AI and reads the answer in your headphones. Shows LISTENING, THINKING, SPEAKING and how many questions are left in the 24 hours. Works with Voice off in Link. |
+| Voice: Squadron Leads | (0.6.1) The Squadron Leads net in a spot of its own, dimmed while you are not in it. The event's squad leads are on **Command** (event lead, co-hosts, squad leads and co-leads), which already has its key. |
+| Voice: a net by name | (0.6.1) With 7Hills Link running, a voice key's settings list your squadrons, Squadron Leads, groups, send keys and Org **by name**; pick one and the key stays on that net (dimmed with its name while you are not in it), and it takes no net slot. The same list says what each net slot holds now: "NET SLOT 1 · now: HELLCATS". Party, Ship, Event squad and Command change with every party and event and stay as their own keys. |
 
 Since 0.3.0 a state key carries the part's name as its big text and its state as its color:
 green good, amber damaged or low, red critical, knocked out or alarm, gray off. Info keys (ship,
@@ -50,7 +52,7 @@ needs you (a system knocked out, a missile inbound).
 | Shields | Total, hull, last hit, NAV/SCM, generators and emitters, and the four sides as a cross around the ship |
 | Waypoint | Eight arrows around the distance: the one to turn to lights (green on course, amber turn, red behind you), all green within 200 m. Name, previous / next, distance, ETA at your speed, heading against the target's bearing, QT point, height, follow on/off |
 | Waypoints | Every waypoint and bookmark as a key, colored by kind (operation, squad and party, personal and shared, bookmark), with distance and arrow; press one to follow it. Filter, sort, pages |
-| Voice | Row 1: Org, Party, Ship, Event squad, Command, All squads, Mute all. Row 2: Active talk, Previous and Next channel, the 7Net AI, Talk to…, then net slots. Rows 3 and 4: 14 more net slots (17 in all) that fill with every other net 7Hills Link is in; the last turns into MORE. The page tile shows who talks |
+| Voice | Row 1: Org, Party, Ship, Event squad, Command, All squads, Mute all. Row 2: Active talk, Previous and Next channel, the 7Net AI, Talk to…, Squadron Leads, then net slots. Rows 3 and 4: 14 more net slots (16 in all) that fill with every other net 7Hills Link is in; the last turns into MORE. The page tile shows who talks |
 
 ## The 7Hills 15 keys profile
 
@@ -64,7 +66,7 @@ with it.
 | Flight | Ship, NAV/SCM, shield cross, hull, threat, last hit, countermeasures, waypoint arrow (one key: the way to turn and the distance; press for the next waypoint), QT fuel, crew, speed, heart |
 | On foot | State, health, oxygen, heart, body temperature, air, outside temperature, radiation, gravity, thirst, hunger, waypoint arrow |
 | Crew | Crew, ship, NAV/SCM, ship health, and up to eight crewmates aboard: seat, name and their guns ready |
-| Voice | Row 1: Party, Ship, Event squad, Command. Row 2: Active talk, Previous and Next channel, All squads, Org. Row 3: Talk to…, the 7Net AI, Mute all. No net slots: squadrons and groups are reached with the active channel |
+| Voice | Row 1: Party, Ship, Event squad, Command. Row 2: Active talk, Previous and Next channel, All squads, Org. Row 3: Squadron Leads, the 7Net AI, Mute all. No net slots: squadrons and groups are reached with the active channel |
 
 Waypoint guidance needs 7Hills Link 0.12.3 or later with **Share exact position** on: Link reads
 your position off the screen and hands it to the plugin on this PC only. The waypoints and

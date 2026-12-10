@@ -1093,9 +1093,21 @@ window.DECK_CATALOG = {
   },
   {
    "id": "voice.command",
-   "label": "COMMAND",
+   "label": "COMMAND (EVENT LEAD, CO-HOSTS AND SQUAD LEADS)",
    "group": "Voice: always here",
-   "hint": "The event's Command net, for event leads and squad leads. Hold to talk."
+   "hint": "The event's Command net: the event lead, co-hosts, squad leads and squad co-leads. Dimmed when you are none of them. Hold to talk."
+  },
+  {
+   "id": "voice.sqnleads",
+   "label": "SQUADRON LEADS",
+   "group": "Voice: always here",
+   "hint": "The Squadron Leads net: the lead of every squadron and Org Command. Dimmed when you are not in it. Hold to talk."
+  },
+  {
+   "id": "voice.net",
+   "label": "A NET BY NAME (PICK BELOW WHILE 7HILLS LINK RUNS)",
+   "group": "Voice: a net by name",
+   "hint": "With 7Hills Link running, this list shows your squadrons, Squadron Leads, groups and send keys by name. Pick one and the key stays on that net; when you are not in it the name stays, dimmed."
   },
   {
    "id": "voice.slot.1",

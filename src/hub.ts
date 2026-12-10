@@ -14,7 +14,7 @@ import { knownGameExes, runningGameExe } from "./game/install.js";
 import { LinkFeed, linkDir } from "./link/feed.js";
 import { renderKey, svgDataUrl, type KeyView } from "./render/key.js";
 import { Tracker, type GameState } from "./state/model.js";
-import { ACTIVE_NET, assignVoice, MUTE, voiceView, type VoiceSlot } from "./voice.js";
+import { ACTIVE_NET, assignVoice, inspectorInfo, NET, netItem, voiceView, type VoiceSlot } from "./voice.js";
 import { pickCellView, pickerLayout, pickerTargets, talkToView, TALK_HOLD, whoView, WHO, type PickCell, type Target } from "./talk.js";
 
 export type KeySettings = JsonObject & { item?: string; custom?: string };
@@ -72,7 +72,7 @@ export class Hub {
 	private overlays = new Map<string, { view: KeyView; until: number }>();
 	private phase = 0;
 	/** Voice keys on screen: which deck they are on and what they show (voice.ts). */
-	private voiceKeys = new Map<string, { device: string; item: string }>();
+	private voiceKeys = new Map<string, { device: string; item: string; label?: string }>();
 	/** The MORE key's page, per deck. */
 	private voicePage = new Map<string, number>();
 	/** Talk keys held down: the net they talk on, and the repeat. */
@@ -142,8 +142,20 @@ export class Hub {
 	// ------------------------------------------------------------ voice keys
 
 	/** A voice key appeared or got a new setting: it follows the nets in 7Hills Link. */
-	showVoice(key: Drawable, device: string, item: string): void {
-		this.voiceKeys.set(key.id, { device, item });
+	showVoice(key: Drawable, device: string, item: string, custom?: unknown): void {
+		let label: string | undefined;
+		if (item === NET) {
+			// A net picked by name in the key's settings: {"id": "<net id>", "label": "<its name then>"}.
+			let picked: { id?: unknown; label?: unknown } = {};
+			try {
+				picked = typeof custom === "string" && custom ? JSON.parse(custom) : {};
+			} catch {
+				picked = {};
+			}
+			item = netItem(typeof picked.id === "string" ? picked.id : null);
+			label = typeof picked.label === "string" ? picked.label : undefined;
+		}
+		this.voiceKeys.set(key.id, { device, item, label });
 		this.show(key, (s) => voiceView(this.voiceSlot(key.id, s), s.voice, this.held.has(key.id)));
 		this.drawn.clear(); // every voice key on that deck may move along
 	}
@@ -153,7 +165,14 @@ export class Hub {
 		const me = this.voiceKeys.get(id);
 		if (!me) return undefined;
 		const items = [...this.voiceKeys.values()].filter((k) => k.device === me.device).map((k) => k.item);
-		return assignVoice(items, s.voice, this.voicePage.get(me.device) ?? 0).get(me.item);
+		const slot = assignVoice(items, s.voice, this.voicePage.get(me.device) ?? 0).get(me.item);
+		return slot?.kind === "gone" ? { ...slot, label: me.label } : slot;
+	}
+
+	/** For a voice key's settings in the Stream Deck app: the nets that can be picked by name, and what the slots on its deck hold. */
+	voiceInspector(device: string) {
+		const items = [...this.voiceKeys.values()].filter((k) => k.device === device).map((k) => k.item);
+		return inspectorInfo(items, this.state.voice, this.voicePage.get(device) ?? 0);
 	}
 
 	/** A voice key went down: talk, step the MORE page, or mute all. */

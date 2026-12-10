@@ -23,7 +23,17 @@ export const FIXED: Record<string, string> = {
 	"voice.ship": "ship",
 	"voice.squad": "event_squad",
 	"voice.command": "command",
+	// 0.6.1: the Squadron Leads net keeps a spot of its own too.
+	"voice.sqnleads": "squadron_leads",
 };
+/**
+ * 0.6.1: a net picked by name in the key's settings ("voice.net", the net in `custom`). The key
+ * stays on that net; while the member is not in it the name stays, dimmed. Inside the plugin the
+ * key's item is "voice.net:<net id>".
+ */
+export const NET = "voice.net";
+export const netItem = (id: string | null | undefined): string => (id ? `${NET}:${id}` : NET);
+const netIdOf = (item: string): string | null => (item.startsWith(NET + ":") ? item.slice(NET.length + 1) : null);
 export const SLOTS = 24;
 export const MUTE = "voice.mute";
 /**
@@ -58,6 +68,7 @@ const NONE_TEXT: Record<string, [string, string]> = {
 	event_squad: ["SQUAD", "no event squad"],
 	command: ["COMMAND", "not in command"],
 	event_all: ["ALL SQUADS", "set it in Link"],
+	squadron_leads: ["SQN LEADS", "not a lead"],
 };
 
 export type VoiceSlot =
@@ -67,14 +78,17 @@ export type VoiceSlot =
 	| { kind: "more"; page: number; pages: number; hidden: number }
 	| { kind: "mute" }
 	| { kind: "active"; what: "talk" | "prev" | "next" }
-	| { kind: "ai" };
+	| { kind: "ai" }
+	/** A net picked by name that the member is not in now, and a "net by name" key with no net picked yet. */
+	| { kind: "gone"; id: string; label?: string }
+	| { kind: "pick" };
 
 export const slotNumber = (item: string): number | null => {
 	const m = /^voice\.slot\.(\d+)$/.exec(item);
 	return m ? Number(m[1]) : null;
 };
 export const isVoiceItem = (item: string | undefined): boolean =>
-	Boolean(item && (item in FIXED || item === MUTE || item === ALL_SQUADS || item === AI || item in ACTIVE || slotNumber(item) != null));
+	Boolean(item && (item in FIXED || item === MUTE || item === ALL_SQUADS || item === AI || item === NET || netIdOf(item) != null || item in ACTIVE || slotNumber(item) != null));
 
 /** Nets in slot order: by type, the home squadron first, else as Link lists them. */
 export function ordered(nets: VoiceNet[]): VoiceNet[] {
@@ -98,6 +112,15 @@ export function assignVoice(items: string[], voice: VoicePayload | null, page = 
 		const all = nets.find((n) => n.id === ALL_SQUADS_NET);
 		if (all) taken.add(all.id);
 		out.set(ALL_SQUADS, all ? { kind: "net", net: all } : { kind: "none", type: "event_all" });
+	}
+	// Nets picked by name keep their key and take no fixed key or net slot on this deck.
+	for (const item of items) {
+		if (item === NET) out.set(item, { kind: "pick" });
+		const id = netIdOf(item);
+		if (id == null) continue;
+		const net = nets.find((n) => n.id === id);
+		if (net) taken.add(net.id);
+		out.set(item, net ? { kind: "net", net } : { kind: "gone", id });
 	}
 	for (const item of items) {
 		if (item === MUTE) out.set(item, { kind: "mute" });
@@ -146,9 +169,11 @@ export function voiceView(slot: VoiceSlot | undefined, voice: VoicePayload | nul
 			: { label: "VOICE", value: "MUTE ALL", sub: "hear nothing", tone: "off" };
 	}
 	if (slot.kind === "ai") return aiView(voice, held);
+	if (slot.kind === "pick") return { label: "VOICE", value: "PICK A NET", sub: "in the key's settings", tone: "none" };
 	if (!voice) return { label: "VOICE", value: "NO VOICE", sub: "update 7Hills Link", tone: "off" };
 	if (!voice.on) return { label: "VOICE", value: "VOICE OFF", sub: "7Hills Link › Voice", tone: "off" };
 	if (slot.kind === "active") return activeView(slot.what, voice, held);
+	if (slot.kind === "gone") return { label: "NET", value: short(String(slot.label || "NET").toUpperCase(), 18), sub: "not in it now", tone: "off" };
 	if (slot.kind === "more") return { label: "NETS", value: "MORE ›", sub: `${slot.page + 1} / ${slot.pages} · ${slot.hidden} more`, tone: "info" };
 	if (slot.kind === "none") {
 		const [value, sub] = NONE_TEXT[slot.type] ?? [slot.type.toUpperCase(), "none now"];
@@ -204,4 +229,23 @@ function aiView(voice: VoicePayload | null, held: boolean): KeyView {
 	if (ai.left === 0) return { label: "7NET AI", value: "NONE LEFT", sub: "24 h limit", tone: "off" };
 	const left = typeof ai.left === "number" && typeof ai.total === "number" ? `${ai.left} of ${ai.total} left` : "hold to ask";
 	return { label: "7NET AI", value: "ASK", sub: left, tone: "info" };
+}
+
+/** Net types a key can be set to by name: the ones that keep their id (party, ship and event nets change with each party and event). */
+const BY_NAME = ["squadron", "squadron_leads", "group", "send", "org"];
+
+/**
+ * For the key's settings in the Stream Deck app (0.6.1): the nets 7Hills Link is in now that can be
+ * picked by name, and what each net slot on this deck holds now ("NET SLOT 1 · now: HELLCATS").
+ */
+export function inspectorInfo(items: string[], voice: VoicePayload | null, page = 0): { nets: { id: string; label: string; kind: string }[]; slots: Record<string, string> } {
+	const nets = ordered(voice?.nets ?? [])
+		.filter((n) => BY_NAME.includes(n.type) && n.id !== ALL_SQUADS_NET)
+		.map((n) => ({ id: n.id, label: String(n.label || n.type), kind: (TYPE_LABEL[n.type] ?? n.type).toLowerCase() }));
+	const slots: Record<string, string> = {};
+	for (const [item, slot] of assignVoice(items, voice, page)) {
+		if (slotNumber(item) == null) continue;
+		slots[item] = slot.kind === "net" ? String(slot.net.label || slot.net.type) : slot.kind === "more" ? "MORE" : "";
+	}
+	return { nets, slots };
 }

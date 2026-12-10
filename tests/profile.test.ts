@@ -43,9 +43,9 @@ test("7Hills 15 keys: four pages for a 15-key deck, voice page with the fixed ne
 	const a = voice.Controllers[0].Actions;
 	assert.equal(a["1,0"].UUID, "space.7hills.deck.voice");
 	assert.deepEqual(a["1,0"].Settings, { item: "voice.party", custom: "" });
-	// 0.6.0: row 2 is the active channel (talk, previous, next), All squads and Org; row 3 Talk to…, the AI and Mute all.
+	// 0.6.0: row 2 is the active channel (talk, previous, next), All squads and Org; row 3 Squadron Leads (0.6.1), the AI and Mute all.
 	assert.deepEqual(["0,1", "1,1", "2,1", "3,1", "4,1"].map((k) => a[k].Settings.item), ["voice.active.talk", "voice.active.prev", "voice.active.next", "voice.allsquads", "voice.org"]);
-	assert.deepEqual(["1,2", "2,2", "3,2"].map((k) => a[k].Settings.item), ["voice.talkto.hold", "voice.ai", "voice.mute"]);
+	assert.deepEqual(["1,2", "2,2", "3,2"].map((k) => a[k].Settings.item), ["voice.sqnleads", "voice.ai", "voice.mute"]);
 	assert.equal(a["4,2"].UUID, "com.elgato.streamdeck.page.next");
 	assert.ok(!a["5,0"], "no key outside 5 x 3");
 });

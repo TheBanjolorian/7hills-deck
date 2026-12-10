@@ -77,7 +77,7 @@ test("reads deck.json, sends the key, gets status, frame and view", async () => 
 	await until(() => f.state === "connected" && f.view != null && f.frame != null);
 	assert.equal(f.status.channel, "PTU");
 	assert.equal(f.view?.party?.name, "Nightfall");
-	assert.equal(link.seen[0].ua, "7HillsDeck/0.6.0");
+	assert.equal(link.seen[0].ua, "7HillsDeck/0.6.1");
 	await until(() => f.voice != null);
 	assert.deepEqual(f.voice?.nets[0].talking, ["Vexa"]);
 	// A talk key: posted to Link with the same key.
