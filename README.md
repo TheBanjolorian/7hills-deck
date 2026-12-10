@@ -26,6 +26,9 @@ Stream Deck and restart the game once. Until then those keys say **ACTIONS OFF**
 | Voice | Hold to talk on a 7Hills Link voice net (0.4.0). A fixed key always shows its net: Org, Party, Ship, Event squad, Command (dimmed while there is no such net). A **net slot** takes the next net Link is in that no fixed key on the same deck shows (your send keys from People in Link, squadrons with the home one first, Squadron Leads, your groups): a new net or group shows up in the next free slot within a second, one that goes away frees it, and the last slot turns into **MORE** when there are more nets than slots. Green with a name: someone talks; red: you send; gray: listen only, off, or muted. **Mute all** is the same as in Link. Needs 7Hills Link 0.18.0. A send key lights up when one of its people talks to you (Link 0.19.0). |
 | Voice: Talk to… | (0.5.0, Link 0.19.0) Press to show your groups and friends on the deck: the picker takes over every 7Hills Deck key on that deck, the last three become ◀ ▶ Back. Two modes, picked as the key's item: **pick, then talk** (press a name; the key then talks to them while held, shows → NAME, and a double tap picks again) and **hold on the list** (hold a name to talk, Back or 10 seconds idle closes). Green: they talk to you; red: you send; gray: do not disturb or can't reach. |
 | Voice: Who's talking | (0.5.0, Link 0.19.0) Who talks now and in which net, in the net's color, +n for more; TO YOU for your Direct; red while you send; gray when quiet. |
+| Voice: All squads | (0.6.0, Link 0.24.0) For the lead and co-hosts of an event: hold to be heard in every squad of it at once. Sending only. Set its button once in 7Hills Link (Voice › All squads); the key is dimmed until then and takes no net slot. |
+| Voice: Active channel | (0.6.0, Link 0.25.0) **Active: talk** talks in the active channel, the one picked in 7Hills Link, and shows its name and who talks there; **Previous** and **Next** step through the nets you may talk in. On a small deck this reaches every squadron and group without a key each. |
+| Voice: 7Net AI | (0.6.0, Link 0.25.0) Hold, ask, let go: 7Hills Link sends the question to the 7Net AI and reads the answer in your headphones. Shows LISTENING, THINKING, SPEAKING and how many questions are left in the 24 hours. Works with Voice off in Link. |
 
 Since 0.3.0 a state key carries the part's name as its big text and its state as its color:
 green good, amber damaged or low, red critical, knocked out or alarm, gray off. Info keys (ship,
@@ -47,7 +50,7 @@ needs you (a system knocked out, a missile inbound).
 | Shields | Total, hull, last hit, NAV/SCM, generators and emitters, and the four sides as a cross around the ship |
 | Waypoint | Eight arrows around the distance: the one to turn to lights (green on course, amber turn, red behind you), all green within 200 m. Name, previous / next, distance, ETA at your speed, heading against the target's bearing, QT point, height, follow on/off |
 | Waypoints | Every waypoint and bookmark as a key, colored by kind (operation, squad and party, personal and shared, bookmark), with distance and arrow; press one to follow it. Filter, sort, pages |
-| Voice | Org, Party, Ship, Event squad and Command in the top row, Mute all, and 23 net slots that fill with every other net 7Hills Link is in. The page tile shows who talks |
+| Voice | Row 1: Org, Party, Ship, Event squad, Command, All squads, Mute all. Row 2: Active talk, Previous and Next channel, the 7Net AI, Talk to…, then net slots. Rows 3 and 4: 14 more net slots (17 in all) that fill with every other net 7Hills Link is in; the last turns into MORE. The page tile shows who talks |
 
 ## The 7Hills 15 keys profile
 
@@ -61,7 +64,7 @@ with it.
 | Flight | Ship, NAV/SCM, shield cross, hull, threat, last hit, countermeasures, waypoint arrow (one key: the way to turn and the distance; press for the next waypoint), QT fuel, crew, speed, heart |
 | On foot | State, health, oxygen, heart, body temperature, air, outside temperature, radiation, gravity, thirst, hunger, waypoint arrow |
 | Crew | Crew, ship, NAV/SCM, ship health, and up to eight crewmates aboard: seat, name and their guns ready |
-| Voice | Org, Party, Event squad, Command, seven net slots (the Ship net comes first in them) and Mute all |
+| Voice | Row 1: Party, Ship, Event squad, Command. Row 2: Active talk, Previous and Next channel, All squads, Org. Row 3: Talk to…, the 7Net AI, Mute all. No net slots: squadrons and groups are reached with the active channel |
 
 Waypoint guidance needs 7Hills Link 0.12.3 or later with **Share exact position** on: Link reads
 your position off the screen and hands it to the plugin on this PC only. The waypoints and

@@ -66,7 +66,13 @@ export function demoState(): GameState {
 			{ id: "squadron_leads", type: "squadron_leads", label: "Squadron Leads", can_talk: true, on: true, talking: [], state: "connected" },
 			{ id: "group:1", type: "group", label: "Miners", can_talk: true, on: true, talking: [], state: "connected" },
 			{ id: "send:a1b2c3d4", type: "send", label: "Vexa, Zedian", can_talk: true, on: true, talking: [], state: "connected", sub: "Send" },
+			{ id: "command:1", type: "command", label: "Command", can_talk: true, on: true, talking: [], state: "connected" },
+			{ id: "event:all", type: "send", label: "All squads", can_talk: true, on: true, talking: [], state: "connected", people: 3, sub: "Operation TSG" },
 		],
+		can_send: true, talkers: [],
+		contacts: [{ id: "u2", name: "Zedian", online: true, reachable: true, dnd: false, talking: false }],
+		active: { on: true, net: "party:1", label: "Party" },
+		ai: { allowed: true, can_listen: true, phase: "idle", left: 26, total: 30, error: null },
 	};
 	s.bars = { class_name: "AEGS_Sabre_Firebird", supply: 20, plants: [{ size: 2, bars: 10, name: "JS-500" }, { size: 2, bars: 10, name: "JS-500" }], max: { engines: 6, weapons: 6, shields: 5, coolers: 3, quantum: 2, radar: 1, life_support: 1, gravity: 1 } };
 	s.nav = {

@@ -104,3 +104,38 @@ test("send keys from People in Link fill the first slots, labelled SEND; there i
 	assert.equal(look.value, "VEXA, ZEDIAN");
 	assert.ok(!STATUS.some((s: { id: string }) => s.id === "voice.direct"));
 });
+
+test("0.6.0: All squads keeps its own key, the active channel and the AI key", () => {
+	const all = net("event:all", "send", { label: "All squads", people: 3 });
+	const v = payload([net("org", "org"), all, net("sq:a", "squadron")], {
+		active: { on: true, net: "sq:a", label: "Hellcats" },
+		ai: { allowed: true, can_listen: true, phase: "idle", left: 12, total: 30, error: null },
+	});
+	const items = ["voice.org", "voice.allsquads", "voice.active.talk", "voice.active.prev", "voice.active.next", "voice.ai", "voice.slot.1", "voice.slot.2"];
+	const m = assignVoice(items, v);
+	// All squads has its key and takes no net slot.
+	assert.equal(kindOf(m, "voice.allsquads"), "event:all");
+	assert.deepEqual(["voice.slot.1", "voice.slot.2"].map((i) => kindOf(m, i)), ["sq:a", "empty"]);
+	assert.equal(voiceView(m.get("voice.allsquads"), v).sub, "3 squads · hold");
+	assert.equal(voiceView(m.get("voice.allsquads"), v, true).sub, "● SENDING");
+	// Without All squads set in Link the key stays, dimmed.
+	const none = assignVoice(items, payload([net("org", "org")]));
+	assert.equal(voiceView(none.get("voice.allsquads"), v).sub, "set it in Link");
+	// A deck without the fixed key still gets it in a slot.
+	assert.equal(kindOf(assignVoice(["voice.slot.1"], payload([all])), "voice.slot.1"), "event:all");
+	// The active channel.
+	assert.deepEqual(m.get("voice.active.talk"), { kind: "active", what: "talk" });
+	assert.equal(voiceView(m.get("voice.active.talk"), v).value, "HELLCATS");
+	assert.equal(voiceView(m.get("voice.active.talk"), v, true).tone, "alarm");
+	assert.equal(voiceView(m.get("voice.active.next"), v).value, "NEXT ›");
+	assert.equal(voiceView(m.get("voice.active.prev"), v).sub, "HELLCATS");
+	assert.equal(voiceView(m.get("voice.active.talk"), payload([], { active: { on: false, net: null, label: null } })).value, "OFF");
+	assert.equal(voiceView(m.get("voice.active.talk"), payload([])).sub, "7Hills Link 0.25.0"); // an older Link
+	// The AI key: also with Voice off in Link.
+	assert.equal(voiceView(m.get("voice.ai"), v).sub, "12 of 30 left");
+	assert.equal(voiceView(m.get("voice.ai"), v, true).value, "LISTENING");
+	const off = payload([], { on: false, ai: { allowed: true, can_listen: true, phase: "thinking", left: 3, total: 30, error: null } });
+	assert.equal(voiceView(m.get("voice.ai"), off).value, "THINKING");
+	assert.equal(voiceView(m.get("voice.ai"), payload([], { ai: { allowed: false, can_listen: true, phase: "idle", left: null, total: null, error: "Member and up" } })).sub, "Member and up");
+	assert.equal(voiceView(m.get("voice.ai"), payload([])).value, "UPDATE");
+});

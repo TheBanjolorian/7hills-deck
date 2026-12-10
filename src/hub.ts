@@ -14,7 +14,7 @@ import { knownGameExes, runningGameExe } from "./game/install.js";
 import { LinkFeed, linkDir } from "./link/feed.js";
 import { renderKey, svgDataUrl, type KeyView } from "./render/key.js";
 import { Tracker, type GameState } from "./state/model.js";
-import { assignVoice, MUTE, voiceView, type VoiceSlot } from "./voice.js";
+import { ACTIVE_NET, assignVoice, MUTE, voiceView, type VoiceSlot } from "./voice.js";
 import { pickCellView, pickerLayout, pickerTargets, talkToView, TALK_HOLD, whoView, WHO, type PickCell, type Target } from "./talk.js";
 
 export type KeySettings = JsonObject & { item?: string; custom?: string };
@@ -76,7 +76,7 @@ export class Hub {
 	/** The MORE key's page, per deck. */
 	private voicePage = new Map<string, number>();
 	/** Talk keys held down: the net they talk on, and the repeat. */
-	private held = new Map<string, { net: string; repeat: NodeJS.Timeout }>();
+	private held = new Map<string, { net: string; repeat: NodeJS.Timeout; ai?: boolean }>();
 	/** Talk to… and Who's talking keys (talk.ts). */
 	private talkKeys = new Map<string, { device: string; item: string; target: Stored | null; key: Drawable; downAt: number; lastTap: number }>();
 	/** The picker open on a deck: whose Talk to… key opened it, its mode and page, the last press. */
@@ -172,6 +172,17 @@ export class Hub {
 			this.voicePage.set(me.device, slot.page + 1);
 			return this.redraw();
 		}
+		if (slot.kind === "ai") return this.pressAi(id);
+		if (slot.kind === "active") {
+			const a = v?.active;
+			if (!v?.on) return;
+			if (!a) return this.flashMessage(id, { label: "ACTIVE", value: "UPDATE", sub: "7Hills Link 0.25.0", tone: "warn" });
+			if (!a.on || !a.net) return this.flashMessage(id, { label: "ACTIVE", value: a.on ? "NO CHANNEL" : "OFF", sub: a.on ? "none to talk in" : "on in Link › Voice", tone: "off" }, 1500);
+			if (slot.what === "talk") return this.talk(id, ACTIVE_NET);
+			const ok = await this.feed.post("/v1/voice/active", { step: slot.what === "next" ? 1 : -1 });
+			if (!ok) this.flashMessage(id, { label: "ACTIVE", value: "UPDATE", sub: "7Hills Link 0.25.0", tone: "warn" });
+			return;
+		}
 		if (slot.kind !== "net") return;
 		const net = slot.net;
 		if (!v?.on) return;
@@ -195,7 +206,25 @@ export class Hub {
 		clearInterval(h.repeat);
 		this.held.delete(id);
 		this.drawn.delete(id);
-		void this.feed.post("/v1/voice/ptt", { net: h.net, down: false });
+		if (h.ai) void this.feed.post("/v1/ai/key", { down: false });
+		else void this.feed.post("/v1/voice/ptt", { net: h.net, down: false });
+	}
+
+	/** The AI key went down: 7Hills Link listens while it is held, and asks when it is let go. */
+	private async pressAi(id: string): Promise<void> {
+		const ai = this.state.voice?.ai;
+		if (!ai) return this.flashMessage(id, { label: "7NET AI", value: "UPDATE", sub: "7Hills Link 0.25.0", tone: "warn" });
+		if (!ai.allowed || !ai.can_listen || ai.left === 0) return; // the key itself says why
+		this.releaseVoice(id);
+		const send = () => void this.feed.post("/v1/ai/key", { down: true });
+		this.held.set(id, { net: "ai", repeat: setInterval(send, PTT_REPEAT_MS), ai: true });
+		this.drawn.delete(id);
+		const ok = await this.feed.post("/v1/ai/key", { down: true });
+		if (!ok && this.held.has(id)) {
+			clearInterval(this.held.get(id)!.repeat);
+			this.held.delete(id);
+			this.flashMessage(id, { label: "7NET AI", value: "NOT SENT", sub: "7Hills Link 0.25.0?", tone: "warn" });
+		}
 	}
 
 	// ------------------------------------------------------------ Talk to… and Who's talking
