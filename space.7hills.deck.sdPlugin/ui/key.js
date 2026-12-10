@@ -37,8 +37,22 @@
 		return false;
 	}
 
+	// Voice keys (0.6.1): the plugin sends the nets 7Hills Link is in now, by name, and what each net
+	// slot on this deck holds. A net picked by name is saved as item "voice.net" with the net in custom.
+	const NET = "voice.net";
+	let voiceInfo = null;
+	const netValue = (n) => NET + "|" + JSON.stringify({ id: n.id, label: n.label });
+	const pickedNet = () => {
+		if (settings.item !== NET || !settings.custom) return null;
+		const p = parse(settings.custom);
+		return p && typeof p.id === "string" ? p : null;
+	};
+
 	function save() {
-		settings = Object.assign({}, settings, { item: sel.value, custom: custom.value.trim() });
+		const byName = sel.value.indexOf(NET + "|") === 0;
+		settings = Object.assign({}, settings, byName
+			? { item: NET, custom: sel.value.slice(NET.length + 1) }
+			: { item: sel.value, custom: custom.value.trim() });
 		// Stream Deck wants the inspector's own UUID as context; older notes say the action's.
 		// Send to both when they differ: a message for an unknown context is dropped.
 		let ok = false;
@@ -55,12 +69,14 @@
 	}
 
 	function labelOf(id) {
+		const p = id === NET ? pickedNet() : null;
+		if (p) return String(p.label || "net").toUpperCase();
 		const it = list.find((x) => x.id === id);
 		return it ? it.label : id;
 	}
 
 	function show() {
-		const it = list.find((x) => x.id === sel.value);
+		const it = list.find((x) => x.id === (sel.value.indexOf(NET + "|") === 0 ? NET : sel.value));
 		hint.textContent = (it && it.hint) || "";
 		const isPage = sel.value === "page";
 		customRow.classList.toggle("hidden", sel.value !== "custom" && !isPage);
@@ -78,11 +94,25 @@
 		for (const g of Object.keys(groups)) {
 			const og = document.createElement("optgroup");
 			og.label = g;
-			for (const it of groups[g]) og.appendChild(new Option(it.label, it.id));
+			for (const it of groups[g]) {
+				// A net slot says what it holds now: "NET SLOT 1 · now: HELLCATS".
+				const now = voiceInfo && voiceInfo.slots && voiceInfo.slots[it.id];
+				og.appendChild(new Option(now ? it.label + " · now: " + String(now).toUpperCase() : it.label, it.id));
+			}
+			if (kind === "voice" && g === "Voice: a net by name") {
+				const picked = pickedNet();
+				const nets = (voiceInfo && voiceInfo.nets) || [];
+				for (const n of nets) og.appendChild(new Option(String(n.label).toUpperCase() + " · " + n.kind, netValue(n)));
+				// The saved net is not in Link's list now (left the group, Link not running): keep it selectable.
+				if (picked && !nets.some((n) => n.id === picked.id)) og.appendChild(new Option(String(picked.label || "net").toUpperCase() + " · saved", netValue(picked)));
+			}
 			sel.appendChild(og);
 		}
-		sel.value = settings.item || "";
-		custom.value = settings.custom || "";
+		const picked = pickedNet();
+		const live = picked && voiceInfo && (voiceInfo.nets || []).find((n) => n.id === picked.id);
+		sel.value = picked ? netValue(live || picked) : settings.item || "";
+		if (picked && sel.value === "") sel.value = NET;
+		custom.value = picked ? "" : settings.custom || "";
 		show();
 	}
 
@@ -117,6 +147,10 @@
 			const msg = parse(m.data);
 			if (msg.event === "didReceiveSettings" && msg.payload && msg.payload.settings) {
 				settings = msg.payload.settings;
+				fill(kindOf(uuid));
+			}
+			if (msg.event === "sendToPropertyInspector" && msg.payload && msg.payload.voice) {
+				voiceInfo = msg.payload.voice;
 				fill(kindOf(uuid));
 			}
 		};

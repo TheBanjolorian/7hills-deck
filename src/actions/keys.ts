@@ -57,7 +57,11 @@ abstract class DeckKey extends SingletonAction<KeySettings> {
 	}
 	override async onSendToPlugin(ev: SendToPluginEvent<JsonValue, KeySettings>): Promise<void> {
 		const p = ev.payload as { setSettings?: KeySettings; hello?: string } | null;
-		if (p && typeof p === "object" && p.hello) streamDeck.logger.info(`${this.kind} ${ev.action.id.slice(0, 8)} inspector connected: ${p.hello}`);
+		if (p && typeof p === "object" && p.hello) {
+			streamDeck.logger.info(`${this.kind} ${ev.action.id.slice(0, 8)} inspector connected: ${p.hello}`);
+			// A voice key's settings list the nets by name and what each net slot holds now (0.6.1).
+			if (this.kind === "voice" && ev.action.isKey()) await streamDeck.ui.sendToPropertyInspector({ voice: hub.voiceInspector(ev.action.device.id) }).catch(() => undefined);
+		}
 		if (!p || typeof p !== "object" || !p.setSettings || !ev.action.isKey()) return;
 		this.apply(ev.action, p.setSettings, "inspector");
 		await ev.action.setSettings(p.setSettings).catch(() => undefined);
@@ -197,7 +201,7 @@ export class VoiceKey extends DeckKey {
 		const item = byId(VOICE, settings.item);
 		if (item && isTalkItem(item.id)) return hub.showTalk(key, key.device.id, item.id, settings.custom);
 		if (!item || !isVoiceItem(item.id)) return hub.show(key, () => unset("VOICE"));
-		hub.showVoice(key, key.device.id, item.id);
+		hub.showVoice(key, key.device.id, item.id, settings.custom);
 	}
 	override async onKeyDown(ev: KeyDownEvent<KeySettings>): Promise<void> {
 		if (isTalkItem(this.settings(ev).item)) return hub.pressTalk(ev.action.id);

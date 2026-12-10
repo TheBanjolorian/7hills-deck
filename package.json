@@ -1,6 +1,6 @@
 {
   "name": "7hills-deck",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "private": true,
   "description": "7Hills Deck: Star Citizen telemetry keys for Stream Deck",
   "type": "module",

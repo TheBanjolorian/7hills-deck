@@ -821,7 +821,9 @@ export const VOICE: Item[] = [
 	{ id: "voice.party", label: "PARTY", group: "Voice: always here", hint: "Your party's net. Dimmed when you are not in a party. Hold to talk." },
 	{ id: "voice.ship", label: "SHIP", group: "Voice: always here", hint: "Everyone in the same ship as you (7Hills Link 0.18.0). Dimmed when you are not in one. Hold to talk." },
 	{ id: "voice.squad", label: "EVENT SQUAD", group: "Voice: always here", hint: "Your event squad. Dimmed when you are in none. Hold to talk." },
-	{ id: "voice.command", label: "COMMAND", group: "Voice: always here", hint: "The event's Command net, for event leads and squad leads. Hold to talk." },
+	{ id: "voice.command", label: "COMMAND (EVENT LEAD, CO-HOSTS AND SQUAD LEADS)", group: "Voice: always here", hint: "The event's Command net: the event lead, co-hosts, squad leads and squad co-leads. Dimmed when you are none of them. Hold to talk." },
+	{ id: "voice.sqnleads", label: "SQUADRON LEADS", group: "Voice: always here", hint: "The Squadron Leads net: the lead of every squadron and Org Command. Dimmed when you are not in it. Hold to talk." },
+	{ id: "voice.net", label: "A NET BY NAME (PICK BELOW WHILE 7HILLS LINK RUNS)", group: "Voice: a net by name", hint: "With 7Hills Link running, this list shows your squadrons, Squadron Leads, groups and send keys by name. Pick one and the key stays on that net; when you are not in it the name stays, dimmed." },
 	...Array.from({ length: 24 }, (_, i): Item => ({
 		id: `voice.slot.${i + 1}`, label: `NET SLOT ${i + 1}`, group: "Voice: follows 7Hills Link",
 		hint: "Shows the next net 7Hills Link is in that no fixed key on this deck shows: squadrons, Squadron Leads, your groups. A new net fills the next free slot by itself. The last slot turns into MORE when there are more nets than slots.",

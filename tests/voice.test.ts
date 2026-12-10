@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { STATUS } from "../src/catalog.js";
 import type { VoiceNet, VoicePayload } from "../src/link/feed.js";
-import { assignVoice, ordered, voiceView } from "../src/voice.js";
+import { assignVoice, inspectorInfo, netItem, ordered, voiceView } from "../src/voice.js";
 import { crewOf } from "../src/state/crew.js";
 import { demoState } from "../scripts/preview.js";
 
@@ -138,4 +138,26 @@ test("0.6.0: All squads keeps its own key, the active channel and the AI key", (
 	assert.equal(voiceView(m.get("voice.ai"), off).value, "THINKING");
 	assert.equal(voiceView(m.get("voice.ai"), payload([], { ai: { allowed: false, can_listen: true, phase: "idle", left: null, total: null, error: "Member and up" } })).sub, "Member and up");
 	assert.equal(voiceView(m.get("voice.ai"), payload([])).value, "UPDATE");
+});
+
+test("0.6.1: Squadron Leads has a key of its own, and a net picked by name keeps its key", () => {
+	const v = payload([net("org", "org"), net("squadron_leads", "squadron_leads", { label: "Squadron Leads" }), net("sq:a", "squadron", { label: "Hellcats" }), net("g:1", "group", { label: "Miners" }), net("party:1", "party")]);
+	const items = ["voice.sqnleads", netItem("g:1"), netItem("g:9"), "voice.net", "voice.slot.1", "voice.slot.2", "voice.slot.3"];
+	const m = assignVoice(items, v);
+	assert.equal(kindOf(m, "voice.sqnleads"), "squadron_leads");
+	assert.equal(kindOf(m, netItem("g:1")), "g:1");
+	// Neither takes a net slot.
+	assert.deepEqual(["voice.slot.1", "voice.slot.2", "voice.slot.3"].map((i) => kindOf(m, i)), ["party:1", "org", "sq:a"]);
+	// A picked net the member is not in now: the name stays, dimmed.
+	assert.deepEqual(m.get(netItem("g:9")), { kind: "gone", id: "g:9" });
+	assert.equal(voiceView({ kind: "gone", id: "g:9", label: "Salvage crew" }, v).value, "SALVAGE CREW");
+	assert.equal(voiceView({ kind: "gone", id: "g:9", label: "Salvage crew" }, v).sub, "not in it now");
+	assert.equal(voiceView(m.get("voice.net"), v).value, "PICK A NET");
+	assert.equal(voiceView({ kind: "none", type: "squadron_leads" }, v).sub, "not a lead");
+	// The key's settings: nets that keep their id, by name; and what each slot holds.
+	const info = inspectorInfo(items, v);
+	assert.deepEqual(info.nets.map((n) => n.id).sort(), ["g:1", "org", "sq:a", "squadron_leads"]);
+	assert.deepEqual(info.nets.find((n) => n.id === "sq:a"), { id: "sq:a", label: "Hellcats", kind: "squadron" });
+	assert.ok(!info.nets.some((n) => n.id === "party:1"), "a party's net changes with each party");
+	assert.deepEqual(info.slots, { "voice.slot.1": "party:1", "voice.slot.2": "org", "voice.slot.3": "Hellcats" });
 });
