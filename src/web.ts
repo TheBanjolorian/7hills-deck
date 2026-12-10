@@ -12,10 +12,11 @@ export { frameFromLive } from "./state/crew.js";
 export { Tracker } from "./state/model.js";
 
 /**
- * The XL pages without the Voice page: voice talks through 7Hills Link on the PC, which the
+ * The XL pages without the Voice and Hangar pages: voice talks through 7Hills Link on the PC, which the
  * web page has no way to. The page tiles are numbered again to match.
  */
-const kept = DECK_PAGES.filter((p) => !p.cells.some((c) => c?.a === "voice"));
+// The Hangar page is left out too: the timers reach the keys through 7Hills Link (7Net has its own /timers page).
+const kept = DECK_PAGES.filter((p) => !p.cells.some((c) => c?.a === "voice" || (c?.a === "status" && c.item.startsWith("timer."))));
 export const PAGES: Page[] = kept.map((p, i) => ({
 	...p,
 	cells: p.cells.map((c) => (c && c.a === "status" && c.item === "page" ? { ...c, custom: `${p.name} ${i + 1}/${kept.length}` } : c)),

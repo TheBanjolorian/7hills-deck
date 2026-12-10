@@ -9,10 +9,11 @@
 import { EventEmitter } from "node:events";
 import fs from "node:fs";
 import os from "node:os";
+import type { TimersPayload } from "../timers.js";
 import path from "node:path";
 
 export const API = 1;
-export const USER_AGENT = "7HillsDeck/0.6.1";
+export const USER_AGENT = "7HillsDeck/0.7.0";
 
 export type LinkStatus = {
 	version?: string;
@@ -166,6 +167,8 @@ export class LinkFeed extends EventEmitter {
 	where: Where | null = null;
 	/** Voice nets from Link; null when Link has no voice (older than 0.16.0). */
 	voice: VoicePayload | null = null;
+	/** Game timers from 7Net through Link (0.26.0): null from an older Link or before the first answer. */
+	timers: TimersPayload | null = null;
 	private file: DeckFile | null = null;
 	private abort: AbortController | null = null;
 	private timer: NodeJS.Timeout | null = null;
@@ -272,6 +275,7 @@ export class LinkFeed extends EventEmitter {
 		} else if (event === "view") this.view = v;
 		else if (event === "where") this.where = v;
 		else if (event === "voice") this.voice = v && Array.isArray(v.nets) ? v : null;
+		else if (event === "timers") this.timers = v && Array.isArray(v.timers) ? v : null;
 		else if (event === "hello" && typeof v?.api === "number" && v.api > API) this.set("old_link");
 		this.emit("change");
 	}

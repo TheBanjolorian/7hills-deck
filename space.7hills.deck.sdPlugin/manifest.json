@@ -2,7 +2,7 @@
 	"$schema": "https://schemas.elgato.com/streamdeck/plugins/manifest.json",
 	"UUID": "space.7hills.deck",
 	"Name": "7Hills Deck",
-	"Version": "0.6.1.0",
+	"Version": "0.7.0.0",
 	"Author": "7Hills Industries",
 	"Description": "Live Star Citizen ship and body status on your keys, and ship switches that always match the game. Reads 7Hills Link on this PC: your own telemetry and, in a party, the ship your crew is in, the same as on 7hills.space. Voice keys talk on the 7Hills Link voice nets and follow them by themselves. Ship actions need Star Citizen 5.0.",
 	"URL": "https://www.7hills.space",

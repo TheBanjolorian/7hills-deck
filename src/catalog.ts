@@ -4,6 +4,7 @@
 import type { GameState, PowerKey, SystemKey } from "./state/model.js";
 import type { KeyView, Tone } from "./render/key.js";
 import type { NavTarget } from "./link/feed.js";
+import { hangarOpen, timerView } from "./timers.js";
 import { ARROWS, DIRS, dirOf, distanceText, guideTo, NavState, type Dir, type Guide } from "./state/nav.js";
 
 /** Which waypoint is followed, the list's filter and page: one for every key. */
@@ -143,6 +144,7 @@ export const PAGE_COLORS: Record<string, [string, string, string]> = {
 	FLIGHT: ["#1C2A3A", "#6AA7E0", "#CFE6FF"],
 	"ON FOOT": ["#1A2E22", "#5DCAA5", "#D3F3E6"],
 	CREW: ["#2A2350", "#7F77DD", "#E4DDFF"],
+	HANGAR: ["#2E2A16", "#F0B443", "#FBEBC8"],
 };
 export function parsePage(custom: string | undefined): { name: string; i: number; n: number } {
 	const m = /^(.*?)\s+(\d+)\s*\/\s*(\d+)\s*$/.exec(String(custom ?? "").trim());
@@ -177,6 +179,9 @@ function MORE_STATUS(): StatusItem[] {
 				if (s.ship && s.lights.misl.level === "major") sub = "MISSILE INBOUND";
 				else if (s.ship && off && p.name !== "POWER") sub = `POWER ${off} OFF`;
 				else if (s.ship && f.lit.length && p.name !== "ENGINEERING") sub = `${f.lit.length} FAULT${f.lit.length > 1 ? "S" : ""}`;
+				// The Executive Hangar is open (0.7.0): said on every other page while nothing is wrong, in green.
+				const open = !sub && p.name !== "HANGAR" ? hangarOpen(s.timers) : null;
+				if (open) return { label: "", value: p.name, sub: open, tone, colors: [colors[0], "#2FBF71", colors[2]], dots: p.n > 1 ? { i: p.i, n: p.n } : undefined };
 				const talker = p.name === "VOICE" && !sub ? s.voice?.nets.find((n) => n.talking?.length) : undefined;
 				if (talker) return { label: "", value: p.name, sub: `${talker.talking![0]} · ${String(talker.label).toUpperCase()}`.slice(0, 19), tone, colors, dots: p.n > 1 ? { i: p.i, n: p.n } : undefined };
 				return { label: "", value: p.name, sub, tone, colors: sub ? [colors[0], "#E2483F", colors[2]] : colors, dots: p.n > 1 ? { i: p.i, n: p.n } : undefined };
@@ -754,6 +759,21 @@ export const STATUS: StatusItem[] = [
 	...MORE_STATUS(),
 	...NAV_STATUS(),
 	...BAR_STATUS(),
+	// The Executive Hangar's timer (timers.ts): kept on 7Net, counted down here.
+	{ id: "timer.state", label: "HANGAR: OPEN / CLOSED", group: "Executive Hangar", hint: "Open (green) or closed (red), with the countdown to the change. From 7Net's timer through 7Hills Link 0.26.0.", view: (s) => timerView("state", s.timers) },
+	{ id: "timer.opens", label: "HANGAR: OPENS AT", group: "Executive Hangar", hint: "When it opens next, in this PC's local time.", view: (s) => timerView("opens", s.timers) },
+	{ id: "timer.closes", label: "HANGAR: CLOSES AT", group: "Executive Hangar", hint: "When the open window (this one or the next) closes, in this PC's local time.", view: (s) => timerView("closes", s.timers) },
+	{ id: "timer.phase", label: "HANGAR: PHASE", group: "Executive Hangar", hint: "Charging, open or reset, and which light it is on.", view: (s) => timerView("phase", s.timers) },
+	{ id: "timer.nextlight", label: "HANGAR: NEXT LIGHT CHANGE", group: "Executive Hangar", hint: "Countdown to the next light turning green or red.", view: (s) => timerView("nextlight", s.timers) },
+	{ id: "timer.status", label: "HANGAR: TIMER CONFIRMED?", group: "Executive Hangar", hint: "Whether someone has confirmed the timer in the game since the last patch. Unsure: the times may be off.", view: (s) => timerView("status", s.timers) },
+	...Array.from({ length: 5 }, (_, i): StatusItem => ({
+		id: `timer.light.${i + 1}`, label: `HANGAR: LIGHT ${i + 1}`, group: "Executive Hangar", hint: "One of the five lights: red or green, as on the hangar.",
+		view: (s) => timerView(`light.${i + 1}`, s.timers),
+	})),
+	...Array.from({ length: 6 }, (_, i): StatusItem => ({
+		id: `timer.next.${i + 1}`, label: `HANGAR: COMING OPENING ${i + 1}`, group: "Executive Hangar", hint: "A coming opening: the day and the time in this PC's local time, and how long until then.",
+		view: (s) => timerView(`next.${i + 1}`, s.timers),
+	})),
 ];
 
 const sw = (id: string, label: string, group: string, read: SwitchItem["read"], on: string, off: string, onText = "ON", offText = "OFF"): SwitchItem => ({ id, label, group, read, on, off, onText, offText, needsShip: true });

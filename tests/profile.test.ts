@@ -28,14 +28,14 @@ test("every key of both profiles exists in the catalog and draws", () => {
 	}
 });
 
-test("7Hills 15 keys: four pages for a 15-key deck, voice page with the fixed nets, the active channel and the AI", () => {
+test("7Hills 15 keys: five pages for a 15-key deck, voice page with the fixed nets, the active channel and the AI", () => {
 	const side = PROFILES.find((p) => p.name === "7Hills 15 keys")!;
 	assert.equal(side.cols * side.rows, 15);
-	assert.deepEqual(side.pages.map((p) => p.name), ["FLIGHT", "ON FOOT", "CREW", "VOICE"]);
+	assert.deepEqual(side.pages.map((p) => p.name), ["FLIGHT", "ON FOOT", "CREW", "VOICE", "HANGAR"]);
 	const files = unzipSync(buildProfile(side));
 	const names = Object.keys(files);
 	const pages = names.filter((n) => /\/Profiles\/[^/]+\/manifest\.json$/.test(n));
-	assert.equal(pages.length, 4);
+	assert.equal(pages.length, 5);
 	const root = JSON.parse(strFromU8(files[names.find((n) => /\.sdProfile\/manifest\.json$/.test(n))!]));
 	assert.equal(root.Name, "7Hills 15 keys");
 	assert.equal(JSON.parse(strFromU8(files["package.json"])).DeviceModel, "20GBA9901");
@@ -57,19 +57,19 @@ test("7Net's web pages leave the Voice page out and number the tiles again", () 
 	assert.ok(tile && tile.a === "status" && tile.custom === "WAYPOINTS 7/7");
 });
 
-test("profile file: eight pages, keys as column,row, plugin settings kept", () => {
+test("profile file: nine pages, keys as column,row, plugin settings kept", () => {
 	const files = unzipSync(buildProfile());
 	const names = Object.keys(files);
 	assert.ok(names.includes("package.json"));
 	const pages = names.filter((n) => /\/Profiles\/[^/]+\/manifest\.json$/.test(n));
-	assert.equal(pages.length, 8);
+	assert.equal(pages.length, 9);
 	const root = JSON.parse(strFromU8(files[names.find((n) => /\.sdProfile\/manifest\.json$/.test(n))!]));
 	assert.equal(root.Name, "7Hills XL 32 keys");
-	assert.equal(root.Pages.Pages.length, 7);
+	assert.equal(root.Pages.Pages.length, 8);
 	const first = JSON.parse(strFromU8(files[pages.find((p) => p.includes(root.Pages.Default.toUpperCase()))!]));
 	const a = first.Controllers[0].Actions;
 	assert.equal(a["0,0"].UUID, "space.7hills.deck.status");
-	assert.deepEqual(a["0,0"].Settings, { item: "page", custom: "ENGINEERING 1/8" });
+	assert.deepEqual(a["0,0"].Settings, { item: "page", custom: "ENGINEERING 1/9" });
 	assert.equal(a["7,3"].UUID, "com.elgato.streamdeck.page.next");
 });
 
@@ -83,4 +83,17 @@ test("waypoint guidance: bearing, distance and which arrow lights", () => {
 	const elsewhere = guideTo({ ...t, body: "pyro5" }, { pos: { body: "nyx1", lat: 0, lon: 0, r: 1000 } }, 0);
 	assert.equal(elsewhere.mode, "elsewhere");
 	navState.selected = null;
+});
+
+test("0.7.0: the Hangar page: lights in a row, the state first, coming openings below", () => {
+	const xl = PROFILES[0].pages.find((p) => p.name === "HANGAR")!;
+	const items = xl.cells.map((c) => (c && "item" in c ? c.item : c?.a ?? null));
+	assert.deepEqual(items.slice(1, 7), ["timer.state", "timer.opens", "timer.closes", "timer.phase", "timer.nextlight", "timer.status"]);
+	assert.deepEqual(items.slice(8, 13), [1, 2, 3, 4, 5].map((i) => `timer.light.${i}`));
+	assert.deepEqual(items.slice(16, 22), [1, 2, 3, 4, 5, 6].map((i) => `timer.next.${i}`));
+	const side = PROFILES[1].pages.find((p) => p.name === "HANGAR")!;
+	const s = side.cells.map((c) => (c && "item" in c ? c.item : c?.a ?? null));
+	assert.deepEqual(s.slice(1, 5), ["timer.state", "timer.opens", "timer.nextlight", "timer.status"]);
+	assert.deepEqual(s.slice(5, 10), [1, 2, 3, 4, 5].map((i) => `timer.light.${i}`));
+	assert.deepEqual(s.slice(10), ["prev", "timer.next.1", "timer.next.2", "timer.next.3", "next"]);
 });
