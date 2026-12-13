@@ -176,7 +176,7 @@ export class Hub {
 		return inspectorInfo(items, this.state.voice, this.voicePage.get(device) ?? 0);
 	}
 
-	/** A voice key went down: talk, step the MORE page, or mute all. */
+	/** A voice key went down: talk, step the MORE page, Mute comms, or Comms − / +. */
 	async pressVoice(id: string): Promise<void> {
 		const me = this.voiceKeys.get(id);
 		const slot = this.voiceSlot(id);
@@ -186,6 +186,12 @@ export class Hub {
 			if (!v) return this.flashMessage(id, { label: "VOICE", value: "UPDATE", sub: "7Hills Link 0.18.0", tone: "warn" });
 			const ok = await this.feed.post("/v1/voice/deafen", { on: !v.deaf });
 			if (!ok) this.flashMessage(id, { label: "VOICE", value: "UPDATE", sub: "7Hills Link 0.18.0", tone: "warn" });
+			return;
+		}
+		if (slot.kind === "comms") {
+			if (!v || typeof v.voices !== "number") return this.flashMessage(id, { label: "COMMS", value: "UPDATE", sub: "7Hills Link 0.30.0", tone: "warn" });
+			const ok = await this.feed.post("/v1/voice/comms", { step: slot.step });
+			if (!ok) this.flashMessage(id, { label: "COMMS", value: "UPDATE", sub: "7Hills Link 0.30.0", tone: "warn" });
 			return;
 		}
 		if (slot.kind === "more") {

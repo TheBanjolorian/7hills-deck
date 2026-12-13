@@ -41,7 +41,8 @@ export const PAGES: Page[] = [
 			tile(0), st("shiphealth"), st("systems"), st("ship"), st("crew"), st("hull"), st("prox"), st("boost"),
 			st("system.pwr"), st("system.wpn"), st("system.thr"), st("system.shld"), st("system.cool"), st("system.qdrv"), st("system.radr"), st("gmeter"),
 			st("gun.1"), st("gun.2"), st("gun.3"), st("gun.4"), st("cm"), st("fuel.qt"), st("fuel.h2"), st("doors"),
-			PREV, __, __, __, __, __, __, NEXT,
+			// 0.7.1 (7Hills Link 0.30.0, decided 2026-12-13): Comms −, Comms + and Mute comms on the first page.
+			PREV, vo("voice.comms.down"), vo("voice.comms.up"), vo("voice.mute"), __, __, __, NEXT,
 		],
 	},
 	{

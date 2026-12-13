@@ -835,7 +835,7 @@ export const ACTIONS: ActionItem[] = [
 	act("custom", "CUSTOM", "Other", "", { hint: "Type any action name the game lists (5.0 has 112)." }),
 ];
 
-/** Voice keys (voice.ts): fixed nets, net slots that follow 7Hills Link, and Mute all. */
+/** Voice keys (voice.ts): fixed nets, net slots that follow 7Hills Link, Mute comms and Comms − / +. */
 export const VOICE: Item[] = [
 	{ id: "voice.org", label: "ORG", group: "Voice: always here", hint: "Org net. Hold to talk." },
 	{ id: "voice.party", label: "PARTY", group: "Voice: always here", hint: "Your party's net. Dimmed when you are not in a party. Hold to talk." },
@@ -853,7 +853,9 @@ export const VOICE: Item[] = [
 	{ id: "voice.active.prev", label: "ACTIVE: PREVIOUS CHANNEL", group: "Voice: active channel", hint: "Makes the previous net you may talk in the active channel. Needs 7Hills Link 0.25.0." },
 	{ id: "voice.active.next", label: "ACTIVE: NEXT CHANNEL", group: "Voice: active channel", hint: "Makes the next net you may talk in the active channel. Needs 7Hills Link 0.25.0." },
 	{ id: "voice.ai", label: "7NET AI (HOLD TO ASK)", group: "Voice", hint: "Hold, ask the 7Net AI, let go: the answer is read in your headphones by 7Hills Link. Shows how many questions are left in the 24 hours. Works with Voice off. Needs 7Hills Link 0.25.0." },
-	{ id: "voice.mute", label: "MUTE ALL", group: "Voice", hint: "Hear nothing from any net, and press again to hear. The same as Mute all in 7Hills Link." },
+	{ id: "voice.mute", label: "MUTE COMMS", group: "Voice", hint: "Silence what other players say in every net, and press again to hear them. Callouts and the AI keep playing and you can still talk. Red while muted. The same as Mute comms in 7Hills Link (Mute all before 0.30.0)." },
+	{ id: "voice.comms.down", label: "COMMS −", group: "Voice", hint: "Lower the comms level (Voices in 7Hills Link) by 10, with a tick in your headphones. Shows the level. Needs 7Hills Link 0.30.0." },
+	{ id: "voice.comms.up", label: "COMMS +", group: "Voice", hint: "Raise the comms level (Voices in 7Hills Link) by 10, up to 150, with a tick in your headphones. Shows the level. Needs 7Hills Link 0.30.0." },
 	{ id: "voice.talkto.pick", label: "TALK TO… (PICK, THEN TALK)", group: "Voice: talk to", hint: "Press to pick one of your groups or friends on the deck; then hold this key to talk to them. Double tap to pick again. Needs 7Hills Link 0.19.0." },
 	{ id: "voice.talkto.hold", label: "TALK TO… (HOLD ON THE LIST)", group: "Voice: talk to", hint: "Press to show your groups and friends on the deck; hold a name to talk to them. Back, or 10 seconds without a press, closes the list. Needs 7Hills Link 0.19.0." },
 	{ id: "voice.who", label: "WHO'S TALKING", group: "Voice: talk to", hint: "Who talks now and in which net, in the net's color; red while you send. Needs 7Hills Link 0.19.0." },
