@@ -161,3 +161,15 @@ test("0.6.1: Squadron Leads has a key of its own, and a net picked by name keeps
 	assert.ok(!info.nets.some((n) => n.id === "party:1"), "a party's net changes with each party");
 	assert.deepEqual(info.slots, { "voice.slot.1": "party:1", "voice.slot.2": "org", "voice.slot.3": "Hellcats" });
 });
+
+test("0.7.1: Comms − and + keys show the comms level; Mute comms goes red while muted", () => {
+	const slots = assignVoice(["voice.comms.down", "voice.comms.up", "voice.mute"], payload([], { voices: 0.9 } as Partial<VoicePayload>));
+	assert.deepEqual(slots.get("voice.comms.down"), { kind: "comms", step: -1 });
+	assert.deepEqual(slots.get("voice.comms.up"), { kind: "comms", step: 1 });
+	const up = voiceView(slots.get("voice.comms.up"), payload([], { voices: 0.9 } as Partial<VoicePayload>));
+	assert.equal(up.value, "COMMS +");
+	assert.equal(up.sub, "level 90");
+	assert.equal(voiceView({ kind: "comms", step: -1 }, payload([])).sub, "7Hills Link 0.30.0");   // an older Link has no level
+	assert.equal(voiceView({ kind: "mute" }, payload([], { deaf: true })).tone, "alarm");
+	assert.equal(voiceView({ kind: "mute" }, payload([])).label, "COMMS");
+});

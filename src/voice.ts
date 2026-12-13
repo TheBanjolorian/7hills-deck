@@ -35,7 +35,12 @@ export const NET = "voice.net";
 export const netItem = (id: string | null | undefined): string => (id ? `${NET}:${id}` : NET);
 const netIdOf = (item: string): string | null => (item.startsWith(NET + ":") ? item.slice(NET.length + 1) : null);
 export const SLOTS = 24;
+/** Mute comms (7Hills Link 0.30.0, earlier Mute all): what other players say goes silent, a toggle. */
 export const MUTE = "voice.mute";
+/** 0.7.0 (7Hills Link 0.30.0): Comms − and Comms +, the Voices level 10 at a time. */
+export const COMMS_DOWN = "voice.comms.down";
+export const COMMS_UP = "voice.comms.up";
+const COMMS: Record<string, -1 | 1> = { [COMMS_DOWN]: -1, [COMMS_UP]: 1 };
 /**
  * 0.6.0 (7Hills Link 0.25.0):
  *  - All squads: the event lead's send to every squad, always in the same spot (Link lists it as
@@ -77,6 +82,7 @@ export type VoiceSlot =
 	| { kind: "empty" }
 	| { kind: "more"; page: number; pages: number; hidden: number }
 	| { kind: "mute" }
+	| { kind: "comms"; step: -1 | 1 }
 	| { kind: "active"; what: "talk" | "prev" | "next" }
 	| { kind: "ai" }
 	/** A net picked by name that the member is not in now, and a "net by name" key with no net picked yet. */
@@ -88,7 +94,7 @@ export const slotNumber = (item: string): number | null => {
 	return m ? Number(m[1]) : null;
 };
 export const isVoiceItem = (item: string | undefined): boolean =>
-	Boolean(item && (item in FIXED || item === MUTE || item === ALL_SQUADS || item === AI || item === NET || netIdOf(item) != null || item in ACTIVE || slotNumber(item) != null));
+	Boolean(item && (item in FIXED || item === MUTE || item in COMMS || item === ALL_SQUADS || item === AI || item === NET || netIdOf(item) != null || item in ACTIVE || slotNumber(item) != null));
 
 /** Nets in slot order: by type, the home squadron first, else as Link lists them. */
 export function ordered(nets: VoiceNet[]): VoiceNet[] {
@@ -124,6 +130,7 @@ export function assignVoice(items: string[], voice: VoicePayload | null, page = 
 	}
 	for (const item of items) {
 		if (item === MUTE) out.set(item, { kind: "mute" });
+		if (item in COMMS) out.set(item, { kind: "comms", step: COMMS[item] });
 		if (item === AI) out.set(item, { kind: "ai" });
 		if (item in ACTIVE) out.set(item, { kind: "active", what: ACTIVE[item] });
 		const type = FIXED[item];
@@ -163,10 +170,16 @@ const short = (t: string, n: number) => (t.length <= n ? t : t.slice(0, n - 1) +
 export function voiceView(slot: VoiceSlot | undefined, voice: VoicePayload | null, held = false): KeyView {
 	if (!slot || slot.kind === "empty") return { label: "", value: "", tone: "none" };
 	if (slot.kind === "mute") {
-		if (!voice) return { label: "VOICE", value: "MUTE ALL", sub: "update 7Hills Link", tone: "off" };
+		if (!voice) return { label: "COMMS", value: "MUTE", sub: "update 7Hills Link", tone: "off" };
 		return voice.deaf
-			? { label: "VOICE", value: "MUTED", sub: "press to hear", tone: "alarm" }
-			: { label: "VOICE", value: "MUTE ALL", sub: "hear nothing", tone: "off" };
+			? { label: "COMMS", value: "MUTED", sub: "press to hear", tone: "alarm" }
+			: { label: "COMMS", value: "MUTE", sub: "silence others", tone: "off" };
+	}
+	if (slot.kind === "comms") {
+		const sign = slot.step < 0 ? "−" : "+";
+		if (!voice || typeof voice.voices !== "number") return { label: "COMMS", value: `COMMS ${sign}`, sub: "7Hills Link 0.30.0", tone: "off" };
+		const lv = Math.round(voice.voices * 100);
+		return { label: "COMMS", value: `COMMS ${sign}`, sub: `level ${lv}${voice.deaf ? " · muted" : ""}`, tone: voice.on ? "info" : "off", bar: Math.max(0, Math.min(1, voice.voices / 1.5)) };
 	}
 	if (slot.kind === "ai") return aiView(voice, held);
 	if (slot.kind === "pick") return { label: "VOICE", value: "PICK A NET", sub: "in the key's settings", tone: "none" };

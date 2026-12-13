@@ -16,8 +16,10 @@ export { Tracker } from "./state/model.js";
  * web page has no way to. The page tiles are numbered again to match.
  */
 // The Hangar page is left out too: the timers reach the keys through 7Hills Link (7Net has its own /timers page).
-const kept = DECK_PAGES.filter((p) => !p.cells.some((c) => c?.a === "voice" || (c?.a === "status" && c.item.startsWith("timer."))));
+// 0.7.1: a page that only has a few voice keys (the comms keys on Engineering) stays, with those keys left empty.
+const voiceOnly = (p: Page) => p.name === "VOICE";
+const kept = DECK_PAGES.filter((p) => !voiceOnly(p) && !p.cells.some((c) => c?.a === "status" && c.item.startsWith("timer.")));
 export const PAGES: Page[] = kept.map((p, i) => ({
 	...p,
-	cells: p.cells.map((c) => (c && c.a === "status" && c.item === "page" ? { ...c, custom: `${p.name} ${i + 1}/${kept.length}` } : c)),
+	cells: p.cells.map((c) => (c && c.a === "voice" ? null : c && c.a === "status" && c.item === "page" ? { ...c, custom: `${p.name} ${i + 1}/${kept.length}` } : c)),
 }));

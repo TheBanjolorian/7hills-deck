@@ -1387,9 +1387,21 @@ window.DECK_CATALOG = {
   },
   {
    "id": "voice.mute",
-   "label": "MUTE ALL",
+   "label": "MUTE COMMS",
    "group": "Voice",
-   "hint": "Hear nothing from any net, and press again to hear. The same as Mute all in 7Hills Link."
+   "hint": "Silence what other players say in every net, and press again to hear them. Callouts and the AI keep playing and you can still talk. Red while muted. The same as Mute comms in 7Hills Link (Mute all before 0.30.0)."
+  },
+  {
+   "id": "voice.comms.down",
+   "label": "COMMS −",
+   "group": "Voice",
+   "hint": "Lower the comms level (Voices in 7Hills Link) by 10, with a tick in your headphones. Shows the level. Needs 7Hills Link 0.30.0."
+  },
+  {
+   "id": "voice.comms.up",
+   "label": "COMMS +",
+   "group": "Voice",
+   "hint": "Raise the comms level (Voices in 7Hills Link) by 10, up to 150, with a tick in your headphones. Shows the level. Needs 7Hills Link 0.30.0."
   },
   {
    "id": "voice.talkto.pick",

@@ -107,7 +107,10 @@ export type VoiceTalker = { name: string; net: string; label?: string | null; ty
 
 export type VoicePayload = {
 	on: boolean;
+	/** Mute comms (Link 0.30.0; Mute all before): what other players say is silent. */
 	deaf: boolean;
+	/** Link 0.30.0: the comms level (Voices), 0 to 1.5. */
+	voices?: number;
 	nets: VoiceNet[];
 	/** Link 0.19.0: you are sending now; you may send to people; your friends; who talks now. */
 	me?: boolean;
