@@ -42,7 +42,7 @@ export function fakeExe(live4 = false): string {
 type Answer = "OK" | "FILTERED";
 
 /** A stand-in for the game's telemetry server, built from the same schema. */
-export async function fakeGame(answer: () => Answer, frame?: () => object) {
+export async function fakeGame(answer: () => Answer, frame?: () => object, passphrase: () => string | null = () => null) {
 	const root = fixtureRoot();
 	const t = (n: string) => root.lookupType(`sc.game.telemetry.v1.${n}`);
 	const ser = (type: protobuf.Type) => (v: object) => Buffer.from(type.encode(type.fromObject(v)).finish());
@@ -51,6 +51,11 @@ export async function fakeGame(answer: () => Answer, frame?: () => object) {
 		path: `/sc.game.telemetry.v1.GameTelemetryService/${name}`, requestStream: false, responseStream: stream,
 		requestSerialize: ser(t(req)), requestDeserialize: de(t(req)), responseSerialize: ser(t(res)), responseDeserialize: de(t(res)),
 	});
+	/** Like the game: without the right "authorization: Bearer <passphrase>", UNAUTHENTICATED. */
+	const refused = (md: grpc.Metadata) => {
+		const want = passphrase();
+		return want != null && md.get("authorization")[0] !== `Bearer ${want}` ? { code: grpc.status.UNAUTHENTICATED, details: "authorization: Bearer <passphrase>" } : null;
+	};
 	const triggered: { action_name: string; hold_ms?: number }[] = [];
 	const server = new grpc.Server();
 	server.addService(
@@ -61,6 +66,8 @@ export async function fakeGame(answer: () => Answer, frame?: () => object) {
 		} as grpc.ServiceDefinition,
 		{
 			TelemetryStream(call: grpc.ServerWritableStream<object, object>) {
+				const no = refused(call.metadata);
+				if (no) return void call.emit("error", no);
 				const send = () =>
 					call.write(frame ? frame() : {
 						vehicle: { state: { name: "AEGS_Gladius_1", class_name: "AEGS_Gladius", master_mode: { mode: "VEHICLE_MASTER_MODE_SCM" }, shields: { level: 0.8, faces: [0.8] }, health: 1 } },
@@ -71,10 +78,14 @@ export async function fakeGame(answer: () => Answer, frame?: () => object) {
 				call.on("cancelled", () => clearInterval(iv));
 			},
 			TriggerGameAction(call: grpc.ServerUnaryCall<any, object>, cb: grpc.sendUnaryData<object>) {
+				const no = refused(call.metadata);
+				if (no) return cb(no);
 				triggered.push(call.request);
 				cb(null, { status: answer() });
 			},
-			ListTriggerableActions(_c: unknown, cb: grpc.sendUnaryData<object>) {
+			ListTriggerableActions(call: grpc.ServerUnaryCall<any, object>, cb: grpc.sendUnaryData<object>) {
+				const no = refused(call.metadata);
+				if (no) return cb(no);
 				cb(null, { actions: [{ action_name: "v_deploy_landing_system", category: "spaceship_movement" }] });
 			},
 		},

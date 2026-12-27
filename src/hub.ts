@@ -44,6 +44,7 @@ const parseStored = (custom: unknown): Stored | null => {
 /** Short texts shown on a key for a moment after a press that did not work. */
 export const RESULT_TEXT: Partial<Record<ActionResult, [string, string]>> = {
 	NOT_IN_GAME: ["NO GAME", "start Star Citizen"],
+	NO_LINK: ["START LINK", "open 7Hills Link"],
 	NOT_SUPPORTED: ["5.0 ONLY", "LIVE 4.x has no actions"],
 	RESTART_GAME: ["RESTART", "game, actions now on"],
 	CFG_DENIED: ["NO ACCESS", "can't write user.cfg"],
@@ -52,6 +53,9 @@ export const RESULT_TEXT: Partial<Record<ActionResult, [string, string]>> = {
 	FILTERED: ["ACTIONS OFF", "7Hills Link › Settings"],
 	FAILED: ["FAILED", ""],
 	HOLD_NOT_ALLOWED: ["NO HOLD", ""],
+	PASSPHRASE_NEEDED: ["PASSPHRASE", "none from Link"],
+	PASSPHRASE_REFUSED: ["PASSPHRASE", "refused by game"],
+	RATE_LIMITED: ["TOO FAST", "press again"],
 	ERROR: ["ERROR", "see plugin log"],
 };
 
@@ -62,6 +66,7 @@ export class Hub {
 		() => runningGameExe(() => knownGameExes(path.join(linkDir(), "game.json"), this.feed.status.channel ?? null)),
 		undefined,
 		false,
+		() => this.feed.gamePassphrase,
 	);
 	readonly tracker = new Tracker();
 	state: GameState = Tracker.empty(null);
@@ -112,8 +117,12 @@ export class Hub {
 	}
 
 	/** Send a ship action to the game. */
-	trigger(action: string, holdMs = 0): Promise<ActionResult> {
-		return this.game.trigger(action, holdMs);
+	async trigger(action: string, holdMs = 0): Promise<ActionResult> {
+		const res = await this.game.trigger(action, holdMs);
+		// The game wants a passphrase and Link gave none: say why.
+		if (res !== "PASSPHRASE_NEEDED") return res;
+		if (this.feed.state !== "connected") return "NO_LINK";
+		return this.feed.status.ship_actions ? res : "FILTERED";
 	}
 
 	show(key: Drawable, view: (s: GameState) => KeyView): void {

@@ -11,6 +11,8 @@ const outDir = process.argv[2] ?? "/tmp/deck-smoke";
 fs.mkdirSync(outDir, { recursive: true });
 const A = "ANNUNCIATOR_STATE_";
 let t = 0;
+/** The fake game requires it; the plugin only gets it through Link's real deckfeed.py. */
+const PASSPHRASE = "smoke-passphrase";
 const game = await fakeGame(() => "OK", () => {
 	t++;
 	return {
@@ -25,10 +27,10 @@ const game = await fakeGame(() => "OK", () => {
 		weapons: { weapons: [{ name: "KLWE_LaserRepeater_S3_1", is_powered: true, ready_to_fire: true }, { name: "BEHR_BallisticGatling_S3_2", is_powered: true, ready_to_fire: true }], countermeasures: [{ type: "NOISE", amount: 18 }, { type: "DECOY", amount: 2 }] },
 		actor: { state: { locomotion: "SEATED", crew_role: "PILOT" }, vitals: { health: { current: 78, max: 100 } }, environment: { breathable_atmosphere: true } },
 	};
-});
+}, () => PASSPHRASE);
 const exe = fakeExe();
 const linkDir = fs.mkdtempSync(path.join(os.tmpdir(), "deck-linkdir-"));
-const stub = spawn("python3", [path.resolve("scripts/link_stub.py"), linkDir, "9"], { stdio: ["ignore", "pipe", "inherit"] });
+const stub = spawn("python3", [path.resolve("scripts/link_stub.py"), linkDir, "9"], { env: { ...process.env, SMOKE_PASSPHRASE: PASSPHRASE }, stdio: ["ignore", "pipe", "inherit"] });
 let stubOut = "";
 stub.stdout.on("data", (d) => (stubOut += d));
 while (!fs.existsSync(path.join(linkDir, "deck.json"))) await new Promise((r) => setTimeout(r, 50));

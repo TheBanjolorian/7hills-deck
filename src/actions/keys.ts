@@ -145,7 +145,8 @@ export class ActionKey extends DeckKey {
 		const item = this.item(settings);
 		if (!item) return hub.show(key, () => unset("ACTION"));
 		hub.show(key, (s) => {
-			// Actions go straight to the game, so these keys work without 7Hills Link.
+			// Actions go straight to the game, so these keys show without 7Hills Link
+			// (a game that requires a passphrase still needs Link for the press).
 			const g = hub.game.status.game;
 			if (g !== "ready" && g !== "streaming") return { label: item.label, value: "NO GAME", tone: "off" };
 			if (hub.game.status.actions === "not_supported") return { label: item.label, value: "5.0 ONLY", tone: "off" };
