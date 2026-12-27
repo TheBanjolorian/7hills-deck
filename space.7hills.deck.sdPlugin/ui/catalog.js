@@ -741,7 +741,13 @@ window.DECK_CATALOG = {
    "id": "ship.back",
    "label": "BACK TO MY SHIP",
    "group": "Your ship",
-   "hint": "Press for the way back to the ship you marked, one jump at a time; press again to stop. Needs 7Hills Link 0.56.0."
+   "hint": "Press for the way back to the ship you marked, one jump at a time; press again to stop. With more than one ship, NEXT SHIP picks which. Needs 7Hills Link 0.56.0."
+  },
+  {
+   "id": "ship.next",
+   "label": "NEXT SHIP",
+   "group": "Your ship",
+   "hint": "Press to go through the ships you left: where each one stands and when you left it. BACK TO MY SHIP then goes to the one shown."
   },
   {
    "id": "ship.step",

@@ -6,18 +6,18 @@ import path from "node:path";
 import { after, test } from "node:test";
 import { byId, navState, STATUS } from "../src/catalog.js";
 import { Hub } from "../src/hub.js";
-import { askedView, type MyShip, type ShipWay } from "../src/ship.js";
+import { askedView, shipPick, type LeftShip, type MyShip, type ShipWay } from "../src/ship.js";
 import { Tracker, type GameState } from "../src/state/model.js";
 
 const stops: (() => void)[] = [];
 after(() => stops.forEach((s) => s()));
 
 const way = (over: Partial<ShipWay> = {}): ShipWay => ({
-	n: 1, of: 4, kind: "jump", to_name: "HUR-L4", km: 30.6e6, left_km: null, travelling: false, bearing: null, target: null, target_name: null,
+	mark_id: "m1", n: 1, of: 4, kind: "jump", to_name: "HUR-L4", km: 30.6e6, left_km: null, travelling: false, bearing: null, target: null, target_name: null,
 	climb: null, exact: true, goal_name: "Hurston", ship: "Carrack", owner: null, ...over,
 });
-const mark = { id: "m1", name: "Carrack", place: "HDMS-Pinewood", at: "2026-12-27T11:40:00Z", gone: null };
-const mine = (over: Partial<MyShip> = {}): MyShip => ({ aboard: { name: "Carrack", seated: false }, can_mark: true, why_short: null, mark, way: null, ...over });
+const mark: LeftShip = { id: "m1", name: "Carrack", place: "HDMS-Pinewood", at: "2026-12-27T11:40:00Z", gone: null };
+const mine = (over: Partial<MyShip> = {}): MyShip => ({ aboard: { name: "Carrack", seated: false }, can_mark: true, why_short: null, ships: [mark], way: null, ...over });
 const state = (my: MyShip | null, heading: number | null = null): GameState => {
 	const s = Tracker.empty(null);
 	s.link = "connected";
@@ -30,7 +30,7 @@ const asks = (id: string, s: GameState) => byId(STATUS, id)!.ask!(s);
 
 test("MARK MY SHIP marks, and says why not where it cannot", () => {
 	assert.deepEqual(key("ship.mark", state(mine())), { label: "MARK", value: "MY SHIP", sub: "Carrack", tone: "info" });
-	assert.equal(asks("ship.mark", state(mine())), "mark");
+	assert.deepEqual(asks("ship.mark", state(mine())), { do: "mark" });
 	const no = state(mine({ can_mark: false, why_short: "in a hangar" }));
 	assert.equal(key("ship.mark", no).sub, "in a hangar");
 	assert.equal(asks("ship.mark", no), null);
@@ -41,11 +41,48 @@ test("MARK MY SHIP marks, and says why not where it cannot", () => {
 
 test("BACK TO MY SHIP starts, and a second press stops", () => {
 	assert.equal(key("ship.back", state(mine())).value, "CARRACK");
-	assert.equal(asks("ship.back", state(mine())), "back");
+	assert.deepEqual(asks("ship.back", state(mine())), { do: "back", id: "m1" });
 	const on = state(mine({ way: way() }));
-	assert.deepEqual([key("ship.back", on).label, key("ship.back", on).sub, asks("ship.back", on)], ["WAY 1 / 4", "press to stop", "stop"]);
-	assert.equal(asks("ship.back", state(mine({ mark: null }))), null);
-	assert.equal(key("ship.back", state(mine({ mark: { ...mark, gone: { why: "destroyed" } } }))).sub, "probably gone");
+	assert.deepEqual([key("ship.back", on).label, key("ship.back", on).sub, asks("ship.back", on)], ["WAY 1 / 4", "press to stop", { do: "stop" }]);
+	assert.equal(asks("ship.back", state(mine({ ships: [] }))), null);
+	assert.equal(key("ship.back", state(mine({ ships: [{ ...mark, gone: { why: "destroyed" } }] }))).sub, "probably gone");
+});
+
+test("NEXT SHIP picks which one BACK TO goes to", () => {
+	const at = (iso: string) => new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+	const arrow: LeftShip = { id: "a1", name: "Arrow", place: "Daymar", at: "2026-12-27T10:15:00Z", gone: null };
+	const twin: LeftShip = { ...mark, id: "m2", place: "Yela", at: "2026-12-27T09:00:00Z" };
+	const lost: LeftShip = { id: "g1", name: "Pisces", place: "Yela", at: "2026-12-27T08:00:00Z", gone: { why: "shard" } };
+	const s = state(mine({ ships: [mark, arrow, twin, lost] }));
+	const now = () => [key("ship.next", s).label, key("ship.next", s).value, key("ship.next", s).sub, key("ship.back", s).value];
+	const press = () => byId(STATUS, "ship.next")!.press!(s);
+	assert.deepEqual(now(), ["SHIP 1 / 3", "CARRACK", `${at(mark.at)} HDMS-Pinewood`, "CARRACK"]);
+	press();
+	assert.deepEqual([...now(), asks("ship.back", s)], ["SHIP 2 / 3", "ARROW", `${at(arrow.at)} Daymar`, "ARROW", { do: "back", id: "a1" }]);
+	press();
+	assert.deepEqual([...now(), asks("ship.back", s)], ["SHIP 3 / 3", "CARRACK", `${at(twin.at)} Yela`, "CARRACK", { do: "back", id: "m2" }]);
+	press(); // past the one that seems gone, and around
+	assert.equal(now()[0], "SHIP 1 / 3");
+
+	// On a way: a pick changes nothing until BACK TO is pressed.
+	s.myShip = { ...s.myShip!, way: way() };
+	assert.equal(key("ship.back", s).sub, "press to stop");
+	press();
+	assert.deepEqual([key("ship.back", s).value, key("ship.back", s).sub, asks("ship.back", s)], ["ARROW", "press to change", { do: "back", id: "a1" }]);
+	s.myShip = { ...s.myShip!, way: way({ mark_id: "a1", ship: "Arrow" }) };
+	assert.deepEqual([key("ship.back", s).value, asks("ship.back", s)], ["ARROW", { do: "stop" }]);
+	// Stopped: still the same ship. A ship they leave now comes first again.
+	s.myShip = { ...s.myShip!, way: null };
+	assert.equal(key("ship.back", s).value, "ARROW");
+	s.myShip = { ...s.myShip!, ships: [{ ...lost, id: "n1", name: "Fury", at: "2026-12-27T12:00:00Z", gone: null }, mark, arrow] };
+	assert.equal(key("ship.back", s).value, "FURY");
+	// A way to a ship of the party is no pick of theirs.
+	s.myShip = { ...s.myShip!, way: way({ mark_id: "theirs", ship: "Idris", owner: "KillRedBeard" }) };
+	assert.deepEqual([key("ship.back", s).value, asks("ship.back", s)], ["IDRIS", { do: "stop" }]);
+
+	assert.deepEqual([key("ship.next", state(mine({ ships: [] }))).sub, key("ship.next", state(mine())).label], ["none marked", "SHIP"]);
+	assert.equal(key("ship.next", state(mine({ ships: [lost] }))).sub, "probably gone");
+	assert.equal(shipPick.current(mine({ ships: [] })), null);
 });
 
 test("NEXT JUMP shows the one thing to do now", () => {
@@ -105,19 +142,20 @@ test("a press goes to 7Hills Link, and the answer is on the keys at once", async
 	const said: string[] = [];
 	hub.flashMessage = (_id, v) => void said.push([v.value, v.sub].filter(Boolean).join(" · "));
 
-	await Promise.all([hub.askShip("a", "back"), hub.askShip("a", "back")]);
-	assert.deepEqual(seen, [{ path: "/v1/ship", body: '{"do":"back"}' }], "one press, one question");
+	const back = { do: "back" as const, id: "m1" };
+	await Promise.all([hub.askShip("a", back), hub.askShip("a", back)]);
+	assert.deepEqual(seen, [{ path: "/v1/ship", body: '{"do":"back","id":"m1"}' }], "one press, one question");
 	assert.equal(hub.state.myShip?.way?.to_name, "HUR-L4");
 	assert.equal(navState.ship, true);
 
 	answer = [409, { error: "Here your ship is in a hangar", short: "in a hangar" }];
-	await hub.askShip("a", "mark");
+	await hub.askShip("a", { do: "mark" });
 	answer = [404, { error: "none", short: "none marked" }];
-	await hub.askShip("a", "back");
+	await hub.askShip("a", back);
 	answer = [404, { error: "not found" }]; // what an older Link says
-	await hub.askShip("a", "mark");
+	await hub.askShip("a", { do: "mark" });
 	hub.feed.state = "no_link";
-	await hub.askShip("a", "stop");
+	await hub.askShip("a", { do: "stop" });
 	assert.deepEqual(said.filter((t) => t !== "…"), ["CARRACK · on the way", "NOT MARKED · in a hangar", "CAN'T · none marked", "UPDATE · 7Hills Link 0.56.0", "NOT SENT · 7Hills Link?"]);
 	navState.ship = false;
 });

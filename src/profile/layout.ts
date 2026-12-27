@@ -87,8 +87,8 @@ export const PAGES: Page[] = [
 			tile(5), st("wp.name"), st("wp.prev"), st("wp.next"), st("wp.dir.nw"), st("wp.dir.n"), st("wp.dir.ne"), __,
 			st("wp.distance"), st("wp.eta"), st("wp.heading"), st("wp.qt"), st("wp.dir.w"), st("wp.center"), st("wp.dir.e"), __,
 			st("wp.altitude"), st("speed"), st("wp.follow"), __, st("wp.dir.sw"), st("wp.dir.s"), st("wp.dir.se"), __,
-			// 0.8.0: mark the ship, the way back to it, and the jump to make now.
-			PREV, st("ship.mark"), st("ship.back"), st("ship.step"), __, __, __, NEXT,
+			// 0.8.0: mark the ship, which ship, the way back to it, and the jump to make now.
+			PREV, st("ship.mark"), st("ship.next"), st("ship.back"), st("ship.step"), __, __, NEXT,
 		],
 	},
 	{

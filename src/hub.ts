@@ -116,7 +116,8 @@ export class Hub {
 		s.bars = this.feed.view?.power ?? null;
 		s.voice = this.feed.voice;
 		s.timers = this.feed.timers;
-		s.myShip = this.feed.view?.my_ship ?? null;
+		const mine = this.feed.view?.my_ship;
+		s.myShip = mine?.ships ? mine : null; // without the list it is a 7Net from before NEXT SHIP
 		this.state = s;
 	}
 
@@ -130,11 +131,12 @@ export class Hub {
 	}
 
 	/** MARK MY SHIP or BACK TO MY SHIP went down: 7Hills Link asks 7Net, and the key says how it went. */
-	async askShip(id: string, what: ShipAsk): Promise<void> {
+	async askShip(id: string, ask: ShipAsk): Promise<void> {
 		if (this.asking.has(id)) return; // one press, one question
 		this.asking.add(id);
+		const { do: what } = ask;
 		this.flashMessage(id, { label: what === "mark" ? "MY SHIP" : "BACK TO", value: "…", tone: "off" }, 12_000);
-		const res = await this.feed.ask<ShipAnswer>("/v1/ship", { do: what });
+		const res = await this.feed.ask<ShipAnswer>("/v1/ship", ask);
 		this.asking.delete(id);
 		if (res?.json?.ok && this.feed.view) {
 			// The new state comes with the answer: the other keys do not wait for the next view.
