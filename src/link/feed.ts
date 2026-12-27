@@ -9,11 +9,12 @@
 import { EventEmitter } from "node:events";
 import fs from "node:fs";
 import os from "node:os";
+import type { MyShip } from "../ship.js";
 import type { TimersPayload } from "../timers.js";
 import path from "node:path";
 
 export const API = 1;
-export const USER_AGENT = "7HillsDeck/0.7.0";
+export const USER_AGENT = "7HillsDeck/0.8.0";
 
 export type LinkStatus = {
 	version?: string;
@@ -52,6 +53,8 @@ export type PartyView = {
 	nav?: NavTarget[];
 	/** Power bars of the ship the member is in (7Net lib/deck-power.ts). */
 	power?: DeckPower | null;
+	/** The ship they left and the way back to it (7Net lib/ship-mark-server.ts); missing from an older 7Net. */
+	my_ship?: MyShip | null;
 	fetched_at?: number;
 };
 
@@ -68,6 +71,8 @@ export type NavTarget = {
 	place_id: string | null;
 	qt_name: string | null;
 	at: string | null;
+	/** The way back to a ship they left (0.8.0). */
+	ship?: boolean;
 };
 
 export type DeckPower = { class_name: string; supply: number | null; plants: { size: number | null; bars: number | null; name: string }[]; max: Record<string, number> };
@@ -196,18 +201,27 @@ export class LinkFeed extends EventEmitter {
 	 * false when Link is not there or said no.
 	 */
 	async post(route: string, body: Record<string, unknown>): Promise<boolean> {
+		return (await this.send(route, body, 2000))?.ok ?? false;
+	}
+
+	/** The same, for a press 7Net answers: the status and what it said; null when Link is not there. */
+	async ask<T>(route: string, body: Record<string, unknown>): Promise<{ status: number; json: T | null } | null> {
+		const res = await this.send(route, body, 10_000);
+		return res ? { status: res.status, json: (await res.json().catch(() => null)) as T | null } : null;
+	}
+
+	private async send(route: string, body: Record<string, unknown>, ms: number): Promise<Response | null> {
 		const file = this.file ?? readDeckFile();
-		if (!file || this.state !== "connected") return false;
+		if (!file || this.state !== "connected") return null;
 		try {
-			const res = await fetch(`http://127.0.0.1:${file.port}${route}`, {
+			return await fetch(`http://127.0.0.1:${file.port}${route}`, {
 				method: "POST",
 				headers: { Authorization: `Bearer ${file.key}`, "User-Agent": USER_AGENT, "Content-Type": "application/json" },
 				body: JSON.stringify(body),
-				signal: AbortSignal.timeout(2000),
+				signal: AbortSignal.timeout(ms),
 			});
-			return res.ok;
 		} catch {
-			return false;
+			return null;
 		}
 	}
 

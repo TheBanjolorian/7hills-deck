@@ -15,6 +15,8 @@ import { LinkFeed, linkDir } from "./link/feed.js";
 import { renderKey, svgDataUrl, type KeyView } from "./render/key.js";
 import { Tracker, type GameState } from "./state/model.js";
 import { ACTIVE_NET, assignVoice, inspectorInfo, NET, netItem, voiceView, type VoiceSlot } from "./voice.js";
+import { askedView, type MyShip, type ShipAnswer, type ShipAsk } from "./ship.js";
+import { navState } from "./catalog.js";
 import { pickCellView, pickerLayout, pickerTargets, talkToView, TALK_HOLD, whoView, WHO, type PickCell, type Target } from "./talk.js";
 
 export type KeySettings = JsonObject & { item?: string; custom?: string };
@@ -76,6 +78,7 @@ export class Hub {
 	private drawn = new Map<string, string>();
 	private overlays = new Map<string, { view: KeyView; until: number }>();
 	private phase = 0;
+	private asking = new Set<string>();
 	/** Voice keys on screen: which deck they are on and what they show (voice.ts). */
 	private voiceKeys = new Map<string, { device: string; item: string; label?: string }>();
 	/** The MORE key's page, per deck. */
@@ -113,6 +116,8 @@ export class Hub {
 		s.bars = this.feed.view?.power ?? null;
 		s.voice = this.feed.voice;
 		s.timers = this.feed.timers;
+		const mine = this.feed.view?.my_ship;
+		s.myShip = mine?.ships ? mine : null; // without the list it is a 7Net from before NEXT SHIP
 		this.state = s;
 	}
 
@@ -123,6 +128,25 @@ export class Hub {
 		if (res !== "PASSPHRASE_NEEDED") return res;
 		if (this.feed.state !== "connected") return "NO_LINK";
 		return this.feed.status.ship_actions ? res : "FILTERED";
+	}
+
+	/** MARK MY SHIP or BACK TO MY SHIP went down: 7Hills Link asks 7Net, and the key says how it went. */
+	async askShip(id: string, ask: ShipAsk): Promise<void> {
+		if (this.asking.has(id)) return; // one press, one question
+		this.asking.add(id);
+		const { do: what } = ask;
+		this.flashMessage(id, { label: what === "mark" ? "MY SHIP" : "BACK TO", value: "…", tone: "off" }, 12_000);
+		const res = await this.feed.ask<ShipAnswer>("/v1/ship", ask);
+		this.asking.delete(id);
+		if (res?.json?.ok && this.feed.view) {
+			// The new state comes with the answer: the other keys do not wait for the next view.
+			if (res.json.ship) this.feed.view.my_ship = res.json.ship satisfies MyShip;
+			if (what === "back") navState.followShip();
+			else if (what === "stop") navState.ship = false;
+			this.refresh();
+		}
+		this.flashMessage(id, askedView(what, res?.status ?? null, res?.json ?? null), res?.json?.ok ? 1500 : 3000);
+		this.redraw();
 	}
 
 	show(key: Drawable, view: (s: GameState) => KeyView): void {

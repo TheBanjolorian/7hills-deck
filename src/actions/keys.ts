@@ -84,6 +84,8 @@ export class StatusKey extends DeckKey {
 	override async onKeyDown(ev: KeyDownEvent<KeySettings>): Promise<void> {
 		if (await hub.pickerDown(ev.action.id)) return;
 		const item = byId(STATUS, this.settings(ev).item);
+		const what = item?.ask?.(hub.state);
+		if (what) return hub.askShip(ev.action.id, what);
 		if (!item?.press) return;
 		item.press(hub.state);
 		hub.redraw();

@@ -74,6 +74,15 @@ export function demoState(): GameState {
 		active: { on: true, net: "party:1", label: "Party" },
 		ai: { allowed: true, can_listen: true, phase: "idle", left: 26, total: 30, error: null },
 	};
+	// On the way back to a Carrack: the first of three steps, a jump of 22.9 Gm.
+	s.myShip = {
+		aboard: { name: "Sabre Firebird", seated: true }, can_mark: true, why_short: null,
+		ships: [
+			{ id: "m", name: "Carrack", place: "HDMS-Pinewood", at: "2026-12-27T11:40:00Z", gone: null },
+			{ id: "n", name: "Arrow", place: "Daymar", at: "2026-12-27T10:15:00Z", gone: null },
+		],
+		way: { mark_id: "m", n: 1, of: 3, kind: "jump", to_name: "Hurston", km: 22.9e6, left_km: null, travelling: false, bearing: null, target: null, target_name: null, climb: null, exact: true, goal_name: "Hurston", ship: "Carrack", owner: null },
+	};
 	// The Executive Hangar, 30 minutes into charging: one light green, opens in an hour and a half.
 	s.timers = {
 		now: Date.parse("2026-12-10T19:30:00Z"),

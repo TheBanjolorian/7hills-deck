@@ -4,6 +4,7 @@
 import type { GameState, PowerKey, SystemKey } from "./state/model.js";
 import type { KeyView, Tone } from "./render/key.js";
 import type { NavTarget } from "./link/feed.js";
+import { nextJump, SHIP_STATUS, type ShipAsk } from "./ship.js";
 import { hangarOpen, timerView } from "./timers.js";
 import { ARROWS, DIRS, dirOf, distanceText, guideTo, NavState, type Dir, type Guide } from "./state/nav.js";
 
@@ -13,7 +14,7 @@ export const navState = new NavState();
 type Item = { id: string; label: string; group: string; hint?: string };
 /** Per-key settings a view may use (the page tile's name). */
 export type ViewOpts = { custom?: string };
-export type StatusItem = Item & { view(s: GameState, o?: ViewOpts): KeyView; /** A press does something (waypoint keys). */ press?(s: GameState): void };
+export type StatusItem = Item & { view(s: GameState, o?: ViewOpts): KeyView; /** A press does something (waypoint keys). */ press?(s: GameState): void; /** A press asks 7Net for something (ship.ts); null when there is nothing to ask. */ ask?(s: GameState): ShipAsk | null };
 export type SwitchItem = Item & { read(s: GameState): boolean | null; on: string; off: string; onText: string; offText: string; needsShip: boolean };
 export type ActionItem = Item & { action: string; holdMs?: number; confirmMs?: number; holdable?: boolean };
 
@@ -339,9 +340,12 @@ function followed(s: GameState): Guide | null {
 }
 const turnTone = (g: Guide): Tone => (g.arrived ? "ok" : g.turn == null ? "info" : Math.abs(g.turn) <= 10 ? "ok" : Math.abs(g.turn) > 120 ? "alarm" : "warn");
 
-function whereLine(g: Guide): string {
+function whereLine(g: Guide, s?: GameState): string {
 	if (g.mode === "nopos") return "no position";
-	if (g.mode === "elsewhere") return g.target.qt_name ? `QT → ${g.target.qt_name}` : g.target.body_name ?? "elsewhere";
+	if (g.mode === "elsewhere") {
+		const qt = (g.target.ship && s ? nextJump(s)?.to_name : null) ?? g.target.qt_name;
+		return qt ? `QT → ${qt}` : g.target.body_name ?? "elsewhere";
+	}
 	return g.km != null ? distanceText(g.km) : "here";
 }
 
@@ -370,7 +374,7 @@ function NAV_STATUS(): StatusItem[] {
 					const a = Math.abs(Math.round(g.turn));
 					return { label: "", value: "", glyph: ARROWS[dirOf(g.turn)], sub: `${g.km != null ? distanceText(g.km) : "–"}${a > 10 ? ` · ${a}°` : ""}`, tone: turnTone(g), flash: a > 120 };
 				}
-				return { label: "WAYPOINT", value: g.km != null && (g.mode === "body" || g.mode === "space") ? distanceText(g.km) : "–", sub: whereLine(g), tone: g.mode === "elsewhere" || g.mode === "nopos" ? "off" : "info" };
+				return { label: "WAYPOINT", value: g.km != null && (g.mode === "body" || g.mode === "space") ? distanceText(g.km) : "–", sub: whereLine(g, s), tone: g.mode === "elsewhere" || g.mode === "nopos" ? "off" : "info" };
 			},
 			press: (s) => navState.step(s.nav.targets, 1),
 		},
@@ -380,7 +384,7 @@ function NAV_STATUS(): StatusItem[] {
 				const g = followed(s);
 				if (!g) return none;
 				if (g.arrived) return { label: "", value: "HERE", sub: g.km != null ? distanceText(g.km) : undefined, tone: "ok" };
-				return { label: "", value: g.km != null ? distanceText(g.km) : "–", sub: g.mode === "elsewhere" ? whereLine(g) : g.mode === "nopos" ? "no position" : g.mode === "space" ? "open space" : undefined, tone: g.mode === "body" || g.mode === "space" ? turnTone(g) : "off" };
+				return { label: "", value: g.km != null ? distanceText(g.km) : "–", sub: g.mode === "elsewhere" ? whereLine(g, s) : g.mode === "nopos" ? "no position" : g.mode === "space" ? "open space" : undefined, tone: g.mode === "body" || g.mode === "space" ? turnTone(g) : "off" };
 			},
 		},
 		...DIRS.map(dirKey),
@@ -417,7 +421,7 @@ function NAV_STATUS(): StatusItem[] {
 			view(s) {
 				const g = followed(s);
 				if (!g) return { ...none, value: "DISTANCE" };
-				return { label: "DISTANCE", value: g.km != null ? distanceText(g.km) : "–", sub: g.mode === "elsewhere" ? whereLine(g) : undefined, tone: g.arrived ? "ok" : g.km != null ? "info" : "off" };
+				return { label: "DISTANCE", value: g.km != null ? distanceText(g.km) : "–", sub: g.mode === "elsewhere" ? whereLine(g, s) : undefined, tone: g.arrived ? "ok" : g.km != null ? "info" : "off" };
 			},
 		},
 		{
@@ -444,6 +448,9 @@ function NAV_STATUS(): StatusItem[] {
 			id: "wp.qt", label: "QT POINT", group: "Waypoint", hint: "The quantum travel point nearest the waypoint.",
 			view(s) {
 				const g = followed(s);
+				// On the way back to a ship: the next jump, also between two places on one planet (0.8.0).
+				const jump = g?.target.ship ? nextJump(s) : null;
+				if (jump) return { label: `QT POINT ${jump.n} / ${jump.of}`, value: short((jump.to_name ?? "–").toUpperCase(), 18), sub: jump.travelling ? "jumping" : "jump here next", tone: jump.target === "wrong" ? "alarm" : "warn" };
 				if (!g?.target.qt_name) return { label: "QT POINT", value: "–", tone: "off" };
 				return { label: "QT POINT", value: short(g.target.qt_name.toUpperCase(), 18), sub: g.mode === "elsewhere" ? "jump here first" : "you are there", tone: g.mode === "elsewhere" ? "warn" : "info" };
 			},
@@ -509,14 +516,11 @@ function NAV_STATUS(): StatusItem[] {
 				const t = g.target;
 				const arrow = g.turn != null && g.mode === "body" ? ` ${ARROWS[dirOf(g.turn)]}` : "";
 				const cur = navState.current(s.nav.targets);
-				return { label: KIND_LABEL[t.kind], value: short(t.name.toUpperCase(), 18), sub: g.mode === "body" || g.mode === "space" ? `${g.km != null ? distanceText(g.km) : "here"}${arrow}` : whereLine(g), tone: "info", colors: KIND_COLORS[t.kind], selected: cur?.id === t.id };
+				return { label: KIND_LABEL[t.kind], value: short(t.name.toUpperCase(), 18), sub: g.mode === "body" || g.mode === "space" ? `${g.km != null ? distanceText(g.km) : "here"}${arrow}` : whereLine(g, s), tone: "info", colors: KIND_COLORS[t.kind], selected: cur?.id === t.id };
 			},
 			press(s) {
 				const g = navState.list(s.nav.targets, s.nav.where, s.flight.heading)[navState.page * LIST_SIZE + i];
-				if (g) {
-					navState.selected = g.target.id;
-					navState.follow = true;
-				}
+				if (g) navState.pick(g.target.id);
 			},
 		})),
 	];
@@ -758,6 +762,7 @@ export const STATUS: StatusItem[] = [
 	},
 	...MORE_STATUS(),
 	...NAV_STATUS(),
+	...SHIP_STATUS,
 	...BAR_STATUS(),
 	// The Executive Hangar's timer (timers.ts): kept on 7Net, counted down here.
 	{ id: "timer.state", label: "HANGAR: OPEN / CLOSED", group: "Executive Hangar", hint: "Open (green) or closed (red), with the countdown to the change. From 7Net's timer through 7Hills Link 0.26.0.", view: (s) => timerView("state", s.timers) },

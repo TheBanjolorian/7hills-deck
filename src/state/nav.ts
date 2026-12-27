@@ -89,6 +89,8 @@ export const dirOf = (turn: number): Dir => DIRS[Math.round(norm360(turn) / 45) 
 /** Selection and list state, shared by every waypoint key. */
 export class NavState {
 	selected: string | null = null;
+	/** BACK TO MY SHIP was pressed on this deck: the arrows follow the ship until another one is picked. */
+	ship = false;
 	follow = true;
 	filter: "all" | "waypoints" | "bookmarks" = "all";
 	sort: "nearest" | "newest" = "nearest";
@@ -107,6 +109,8 @@ export class NavState {
 	/** The followed target: the one picked, else the first operation, squad, party or personal waypoint. */
 	current(targets: NavTarget[]): NavTarget | null {
 		if (!targets.length) return null;
+		const mine = this.ship ? targets.find((t) => t.ship) : null;
+		if (mine) return mine;
 		const picked = this.selected ? targets.find((t) => t.id === this.selected) : null;
 		if (picked) return picked;
 		const order = ["operation", "squad", "party", "personal", "shared", "bookmark"];
@@ -117,7 +121,18 @@ export class NavState {
 		if (!targets.length) return;
 		const cur = this.current(targets);
 		const i = cur ? targets.findIndex((t) => t.id === cur.id) : -1;
-		this.selected = targets[(i + by + targets.length) % targets.length].id;
+		this.pick(targets[(i + by + targets.length) % targets.length].id);
+	}
+
+	/** Follow this one. */
+	pick(id: string): void {
+		this.selected = id;
+		this.ship = false;
+		this.follow = true;
+	}
+
+	followShip(): void {
+		this.ship = true;
 		this.follow = true;
 	}
 }
