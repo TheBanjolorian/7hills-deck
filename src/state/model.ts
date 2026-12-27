@@ -12,6 +12,7 @@
 import type { Frame } from "../game/client.js";
 import type { DeckPower, NavTarget, PartyView, VoicePayload, Where } from "../link/feed.js";
 import { crewOf, shipToVehicleState, weaponsFrame, type CrewInfo } from "./crew.js";
+import type { MyShip } from "../ship.js";
 import type { TimersPayload } from "../timers.js";
 
 export type Level = "ok" | "off" | "minor" | "major";
@@ -86,6 +87,8 @@ export type GameState = {
 	voice: VoicePayload | null;
 	/** Game timers (the Executive Hangar) from 7Net through 7Hills Link, set by the hub (0.7.0). */
 	timers: TimersPayload | null;
+	/** The ship they left and the way back to it, from 7Net, set by the hub (0.8.0). */
+	myShip: MyShip | null;
 	/** Weapon preset of the seat (5.0). */
 	preset: { index: number; name: string } | null;
 	gimbalsLocked: boolean | null;
@@ -194,7 +197,7 @@ export class Tracker {
 			shield: null, faces: [], hull: null, hitFace: null, lastHitS: null, lastHitFace: null, systems: sys, lights, power, guns: [], chaff: null, flares: null,
 			flight: { gear: null, vtol: null, landed: false, coupled: false, gsafe: false, prox: false, lightAmp: false, speed: 0, h2: null, qt: null, boost: null, boostCritical: false,
 				g: null, gMax: null, esp: false, cruise: false, speedLimit: false, altitude: null, radarAlt: null, vspeed: null, heading: null },
-			preset: null, gimbalsLocked: null, nav: { targets: [], where: null }, bars: null, voice: null, timers: null,
+			preset: null, gimbalsLocked: null, nav: { targets: [], where: null }, bars: null, voice: null, timers: null, myShip: null,
 			shipLights: false, doors: null, body: null, crew: null, shipVia: null,
 		};
 	}

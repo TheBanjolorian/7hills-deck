@@ -732,6 +732,24 @@ window.DECK_CATALOG = {
    "hint": "One waypoint or bookmark; press to follow it."
   },
   {
+   "id": "ship.mark",
+   "label": "MARK MY SHIP",
+   "group": "Your ship",
+   "hint": "Press to mark your ship where it stands. 7Net also marks it by itself when you leave the pilot seat. Needs 7Hills Link 0.56.0."
+  },
+  {
+   "id": "ship.back",
+   "label": "BACK TO MY SHIP",
+   "group": "Your ship",
+   "hint": "Press for the way back to the ship you marked, one jump at a time; press again to stop. Needs 7Hills Link 0.56.0."
+  },
+  {
+   "id": "ship.step",
+   "label": "NEXT JUMP",
+   "group": "Your ship",
+   "hint": "The step you are on, on the way back to your ship: where to jump, climb first, how far is left. Red when your starmap is set to another place."
+  },
+  {
    "id": "bars.supply",
    "label": "SUPPLY",
    "group": "Power bars",

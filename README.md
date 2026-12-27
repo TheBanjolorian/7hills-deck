@@ -34,6 +34,7 @@ actions are on (0.7.2); there is nothing to paste in Stream Deck.
 | Voice: Squadron Leads | (0.6.1) The Squadron Leads net in a spot of its own, dimmed while you are not in it. The event's squad leads are on **Command** (event lead, co-hosts, squad leads and co-leads), which already has its key. |
 | Voice: a net by name | (0.6.1) With 7Hills Link running, a voice key's settings list your squadrons, Squadron Leads, groups, send keys and Org **by name**; pick one and the key stays on that net (dimmed with its name while you are not in it), and it takes no net slot. The same list says what each net slot holds now: "NET SLOT 1 · now: HELLCATS". Party, Ship, Event squad and Command change with every party and event and stay as their own keys. |
 | Executive Hangar | (0.7.0, Link 0.26.0) Status keys for the hangar's timer, which 7Net keeps: **open / closed** with the countdown (green or red), **opens at** and **closes at** in this PC's local time, the **phase**, the **next light change**, the five **lights** (red or green, never dark), the six **coming openings** with their day, and whether the timer is **confirmed** in the game (UNSURE: the times may be off). The keys count down by themselves; 7Hills Link fetches the timer every five minutes. While the hangar is open the page tile on every other page says so in green. |
+| Your ship | (0.8.0, Link 0.56.0) Three status keys for the way back to a ship you left. **Mark my ship** marks the ship you last flew where it stands, or shows why it can't (SHIP IS MOVING, IN A HANGAR…); 7Net also marks it by itself when you leave the pilot seat. **Back to my ship** starts the way there and shows which step you are on; press again to stop. **Next jump** says where to jump now and how far, **CLIMB FIRST** when you are too low to jump, **WRONG TARGET** in red when the starmap is set to another place, and then the bearing and distance for the last leg. Two of them press through 7Hills Link to 7Net; nothing is pressed in the game. A mark counts for a day, and a ship that was stored or moved since shows as probably gone. |
 
 Since 0.3.0 a state key carries the part's name as its big text and its state as its color:
 green good, amber damaged or low, red critical, knocked out or alarm, gray off. Info keys (ship,
@@ -53,7 +54,7 @@ needs you (a system knocked out, a missile inbound).
 | Combat | Threat, last hit (side and seconds ago), shield cross, shields, hull, missile, countermeasures, guns 1–6, preset, prox, ping, guns and scan mode, NAV/SCM, eject |
 | Power bars | Supply and demand in bars, each power plant, the most bars each group can take, lit when the group is on. From the ship's stock fit in 7Net's game data: the game does not report where the pips are set. |
 | Shields | Total, hull, last hit, NAV/SCM, generators and emitters, and the four sides as a cross around the ship |
-| Waypoint | Eight arrows around the distance: the one to turn to lights (green on course, amber turn, red behind you), all green within 200 m. Name, previous / next, distance, ETA at your speed, heading against the target's bearing, QT point, height, follow on/off |
+| Waypoint | Eight arrows around the distance: the one to turn to lights (green on course, amber turn, red behind you), all green within 200 m. Name, previous / next, distance, ETA at your speed, heading against the target's bearing, QT point, height, follow on/off; bottom row: Mark my ship, Back to my ship and Next jump (0.8.0) |
 | Waypoints | Every waypoint and bookmark as a key, colored by kind (operation, squad and party, personal and shared, bookmark), with distance and arrow; press one to follow it. Filter, sort, pages |
 | Voice | Row 1: Org, Party, Ship, Event squad, Command, All squads, Mute comms. Row 2: Active talk, Previous and Next channel, the 7Net AI, Talk to…, Squadron Leads, then net slots. Rows 3 and 4: 14 more net slots (16 in all) that fill with every other net 7Hills Link is in; the last turns into MORE. The page tile shows who talks |
 | Hangar | The Executive Hangar: open or closed with the countdown, opens at, closes at, phase, next light change, confirmed or not; the five lights in a row; the six coming openings |
@@ -77,6 +78,9 @@ Waypoint guidance needs 7Hills Link 0.12.3 or later with **Share exact position*
 your position off the screen and hands it to the plugin on this PC only. The waypoints and
 bookmarks come from 7Net. Which shield face is front, rear, left and right is still to be
 checked in game.
+
+A profile you already use keeps its keys when the plugin updates: drag the three ship keys (7Hills Deck ›
+Status › Your ship) to it, or add the new profile from the release.
 
 ## LIVE 4.x and 5.0
 
@@ -102,6 +106,9 @@ checked in game.
 - **Voice** goes through 7Hills Link: its feed sends the nets whenever one changes (`voice`), and a
   held voice key posts `/v1/voice/ptt` with the same key, repeated every second. Link lets go of
   a key whose repeats stop, so a closed plugin never leaves the microphone open.
+- **The ship keys** post `/v1/ship` with `mark`, `back` or `stop` to 7Hills Link, which passes it on to
+  7Net. 7Net keeps the mark, works out the way and knows which jump you are on; the keys show what the
+  feed's `view.my_ship` says, the same as 7Net's /live and Cockpit.
 - Some states are worked out: a power flag that drops within 5 s of a hit is OFFLINE; a gun
   powered but not ready for 3 s is INOP, one that leaves the list is LOST; the shield face that
   dropped most in 5 s is the side taking fire.
