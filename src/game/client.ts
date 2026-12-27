@@ -11,7 +11,7 @@ import { loadSchema, rootFromSet, SERVICE } from "./descriptor.js";
 import { installFromExe, portsFor, runningGameExe, type GameInstall } from "./install.js";
 
 export type Frame = Record<string, any>;
-export type ActionResult = "OK" | "UNKNOWN_ACTION" | "MAP_INACTIVE" | "RATE_LIMITED" | "FAILED" | "HOLD_NOT_ALLOWED" | "FILTERED" | "NOT_IN_GAME" | "NOT_SUPPORTED" | "RESTART_GAME" | "CFG_DENIED" | "ERROR";
+export type ActionResult = "OK" | "UNKNOWN_ACTION" | "MAP_INACTIVE" | "RATE_LIMITED" | "FAILED" | "HOLD_NOT_ALLOWED" | "FILTERED" | "NOT_IN_GAME" | "NO_LINK" | "NOT_SUPPORTED" | "RESTART_GAME" | "CFG_DENIED" | "PASSPHRASE_NEEDED" | "PASSPHRASE_REFUSED" | "ERROR";
 
 export type LinkStatus = {
 	/** streaming: telemetry frames come in; ready: actions only (frames come from 7Hills Link). */
@@ -26,10 +26,12 @@ const TO_OBJECT: protobuf.IConversionOptions = { enums: String, longs: Number, d
 const ACTION_GAP_MS = 120;
 const STALE_MS = 3000;
 
+type ListDone = (e: grpc.ServiceError | null, r?: Frame) => void;
+
 type Methods = {
-	TelemetryStream(req: object): grpc.ClientReadableStream<Frame>;
-	TriggerGameAction(req: object, cb: (e: grpc.ServiceError | null, r?: Frame) => void): void;
-	ListTriggerableActions(req: object, cb: (e: grpc.ServiceError | null, r?: Frame) => void): void;
+	TelemetryStream(req: object, md: grpc.Metadata): grpc.ClientReadableStream<Frame>;
+	TriggerGameAction(req: object, md: grpc.Metadata, cb: (e: grpc.ServiceError | null, r?: Frame) => void): void;
+	ListTriggerableActions(req: object, md: grpc.Metadata, opts: grpc.CallOptions, cb: ListDone): void;
 	close(): void;
 };
 
@@ -48,6 +50,20 @@ export function makeClient(root: protobuf.Root, address: string): Methods {
 	);
 	return new Ctor(address, grpc.credentials.createInsecure()) as unknown as Methods;
 }
+
+/** What the game wants on every call when it requires a passphrase: "authorization: Bearer <passphrase>". */
+export function passphraseMetadata(passphrase: string | null): grpc.Metadata {
+	const md = new grpc.Metadata();
+	if (!passphrase) return md;
+	try {
+		md.set("authorization", `Bearer ${passphrase}`);
+	} catch {
+		/* characters a header can't carry: the game never uses them, so it refuses the call */
+	}
+	return md;
+}
+
+const refusedPassphrase = (e: grpc.ServiceError) => e.code === grpc.status.UNAUTHENTICATED || e.code === grpc.status.PERMISSION_DENIED;
 
 /** Last word of an enum name: "TRIGGER_GAME_ACTION_STATUS_OK" → "OK", for whatever prefix the game uses. */
 function statusName(s: unknown): string {
@@ -79,6 +95,8 @@ export class GameLink extends EventEmitter {
 		private readonly ports: (inst: GameInstall) => number[] = (i) => portsFor(i.userCfg),
 		/** false: only a connection for actions, no telemetry stream (the plugin reads frames from 7Hills Link). */
 		private readonly frames = true,
+		/** The game's telemetry passphrase, asked for on every call so a new one works at once. Never logged. */
+		private readonly passphrase: () => string | null = () => null,
 	) {
 		super();
 	}
@@ -171,25 +189,30 @@ export class GameLink extends EventEmitter {
 	private tryActionsPort(root: protobuf.Root, port: number): Promise<boolean> {
 		return new Promise((resolve) => {
 			const client = makeClient(root, `127.0.0.1:${port}`);
-			const deadline = new Date(Date.now() + 1500);
-			(client as any).ListTriggerableActions({}, { deadline }, (err: grpc.ServiceError | null, res?: Frame) => {
+			const list = (done: ListDone) => client.ListTriggerableActions({}, passphraseMetadata(this.passphrase()), { deadline: new Date(Date.now() + 1500) }, done);
+			list((err, res) => {
 				if (err && (err.code === grpc.status.UNAVAILABLE || err.code === grpc.status.DEADLINE_EXCEEDED)) {
 					client.close();
 					return resolve(false);
 				}
 				this.client = client;
 				if (!err) {
-					this.available = new Set(((res?.actions ?? []) as { action_name: string }[]).map((a) => a.action_name));
+					this.setAvailable(res);
 					this.setStatus({ game: "ready", port, actions: "available" });
 				} else this.setStatus({ game: "ready", port });
 				if (this.watch) clearInterval(this.watch);
 				const watch = setInterval(() => {
-					(client as any).ListTriggerableActions({}, { deadline: new Date(Date.now() + 1500) }, (e: grpc.ServiceError | null) => {
+					list((e, r) => {
+						if (this.client !== client) return;
 						if (e && (e.code === grpc.status.UNAVAILABLE || e.code === grpc.status.DEADLINE_EXCEEDED)) {
 							clearInterval(watch);
-							if (this.client === client) this.drop();
+							this.drop();
 							this.setStatus({ game: "connecting" });
 							this.later(2000);
+						} else if (!e && this.status.actions !== "available") {
+							// Refused at first: 7Hills Link had not handed over the passphrase yet.
+							this.setAvailable(r);
+							this.setStatus({ actions: "available" });
 						}
 					});
 				}, 10000);
@@ -203,7 +226,7 @@ export class GameLink extends EventEmitter {
 	private tryPort(root: protobuf.Root, port: number): Promise<boolean> {
 		return new Promise((resolve) => {
 			const client = makeClient(root, `127.0.0.1:${port}`);
-			const stream = client.TelemetryStream({});
+			const stream = client.TelemetryStream({}, passphraseMetadata(this.passphrase()));
 			let first = true;
 			const fail = setTimeout(() => {
 				if (!first) return;
@@ -245,12 +268,16 @@ export class GameLink extends EventEmitter {
 		});
 	}
 
+	private setAvailable(res?: Frame): void {
+		this.available = new Set(((res?.actions ?? []) as { action_name: string }[]).map((a) => a.action_name));
+	}
+
 	private probeActions(): void {
 		if (!this.schemaHasActions) return;
-		this.client?.ListTriggerableActions({}, (err, res) => {
+		this.client?.ListTriggerableActions({}, passphraseMetadata(this.passphrase()), {}, (err, res) => {
 			if (err) return; // 5.0 with the actions switch off in user.cfg: the first press sets it
 
-			this.available = new Set(((res?.actions ?? []) as { action_name: string }[]).map((a) => a.action_name));
+			this.setAvailable(res);
 			this.setStatus({ actions: "available" });
 		});
 	}
@@ -260,11 +287,16 @@ export class GameLink extends EventEmitter {
 		const run = async (): Promise<ActionResult> => {
 			if (this.install && this.status.actions === "not_supported") return "NOT_SUPPORTED";
 			if (!this.client || !this.install) return "NOT_IN_GAME";
+			const passphrase = this.passphrase();
 			const res = await new Promise<ActionResult>((resolve) => {
-				this.client!.TriggerGameAction({ action_name: action, hold_ms: holdMs }, (err, r) => {
+				this.client!.TriggerGameAction({ action_name: action, hold_ms: holdMs }, passphraseMetadata(passphrase), (err, r) => {
 					// A 5.0 build without the actions line in user.cfg: the member turns on
 					// Ship actions in 7Hills Link (Settings → Stream Deck). The plugin never writes user.cfg.
-					if (err) resolve(err.code === grpc.status.UNIMPLEMENTED ? "FILTERED" : "ERROR");
+					if (err?.code === grpc.status.UNIMPLEMENTED) resolve("FILTERED");
+					else if (err && refusedPassphrase(err)) resolve(passphrase ? "PASSPHRASE_REFUSED" : "PASSPHRASE_NEEDED");
+					// The game answers this to every call for up to a second after several wrong passphrases.
+					else if (err?.code === grpc.status.RESOURCE_EXHAUSTED) resolve("RATE_LIMITED");
+					else if (err) resolve("ERROR");
 					else resolve(statusName(r?.status) as ActionResult);
 				});
 			});

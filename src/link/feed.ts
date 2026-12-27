@@ -22,7 +22,10 @@ export type LinkStatus = {
 	telemetry?: boolean;
 	linked?: boolean;
 	sending?: boolean;
+	/** Ship actions are on in Link and allowed from the seat the member sits in. */
 	ship_actions?: boolean;
+	/** The game's telemetry passphrase, only while Ship actions are on in Link. Never log it. */
+	game_passphrase?: string | null;
 	member?: string | null;
 };
 
@@ -206,6 +209,14 @@ export class LinkFeed extends EventEmitter {
 		} catch {
 			return false;
 		}
+	}
+
+	/**
+	 * The passphrase ship actions are sent with. Link decides whether the plugin gets one: null while
+	 * Ship actions are off there or Link is away. The plugin never looks for it anywhere else.
+	 */
+	get gamePassphrase(): string | null {
+		return this.state === "connected" && this.status.ship_actions === true ? this.status.game_passphrase || null : null;
 	}
 
 	private set(state: FeedState): void {

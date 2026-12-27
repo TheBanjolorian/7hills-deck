@@ -15,6 +15,8 @@ game really has.
 
 For keys that act in the game (5.0), turn on **Ship actions** in 7Hills Link → Settings →
 Stream Deck and restart the game once. Until then those keys say **ACTIONS OFF**.
+When the game requires a telemetry passphrase, 7Hills Link hands it to the plugin while Ship
+actions are on (0.7.2); there is nothing to paste in Stream Deck.
 
 ## Keys
 
@@ -93,7 +95,10 @@ checked in game.
   every turret from its own gunner. Not in a party: your own data only.
 - **Ship actions** go straight to the game: the plugin finds the running `StarCitizen.exe`,
   reads the telemetry schema embedded in it (or 7Hills Link's cached copy) and calls
-  `TriggerGameAction` on the user.cfg port or 2942. 7Hills Link itself never sends actions.
+  `TriggerGameAction` on the user.cfg port or 2942. When the game
+  requires a passphrase, every call carries the one 7Hills Link's feed gives, sent as
+  `authorization: Bearer <passphrase>`. Link gives it only while Ship actions are on; the plugin
+  never looks for it elsewhere, stores it or logs it.
 - **Voice** goes through 7Hills Link: its feed sends the nets whenever one changes (`voice`), and a
   held voice key posts `/v1/voice/ptt` with the same key, repeated every second. Link lets go of
   a key whose repeats stop, so a closed plugin never leaves the microphone open.

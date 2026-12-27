@@ -68,3 +68,32 @@ test("LIVE 4.x without actions: actions-only mode says not supported and does no
 	await until(() => link.status.actions === "not_supported" && link.status.game === "ready");
 	assert.equal(await link.trigger("v_lights_on"), "NOT_SUPPORTED");
 });
+
+test("a game that requires a passphrase: sent as Bearer, asked for again on every press", async () => {
+	const game = await fakeGame(() => "OK", undefined, () => "right");
+	const exe = fakeExe();
+	let given: string | null = null;
+	const link = new GameLink(async () => exe, () => [game.port], false, () => given);
+	stops.push(game.stop, () => link.stop());
+	link.start();
+	await until(() => link.status.game === "ready"); // refused, but the game is there
+	assert.equal(await link.trigger("v_lights_on"), "PASSPHRASE_NEEDED");
+	given = "wrong";
+	assert.equal(await link.trigger("v_lights_on"), "PASSPHRASE_REFUSED");
+	given = "bad\nvalue"; // not possible in a header: refused, never thrown
+	assert.equal(await link.trigger("v_lights_on"), "PASSPHRASE_REFUSED");
+	assert.equal(game.triggered.length, 0);
+	given = "right";
+	assert.equal(await link.trigger("v_lights_on"), "OK");
+	assert.deepEqual(game.triggered.map((x) => x.action_name), ["v_lights_on"]);
+	assert.ok(!JSON.stringify(link.status).includes("right")); // the status is logged
+});
+
+test("the telemetry stream carries the passphrase too", async () => {
+	const game = await fakeGame(() => "OK", undefined, () => "right");
+	const exe = fakeExe();
+	const link = new GameLink(async () => exe, () => [game.port], true, () => "right");
+	stops.push(game.stop, () => link.stop());
+	link.start();
+	await until(() => link.live && link.status.actions === "available");
+});

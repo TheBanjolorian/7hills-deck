@@ -23,6 +23,7 @@ class Prefs:
 class Core:
     stream = Stream(); channel = "PTU"; linked = True; last_upload = time.time(); upload_error = None
     place_only = False; prefs = Prefs(); member = {"handle": "TheBanjolorian"}; token = "7hl_x"
+    passphrase = os.environ.get("SMOKE_PASSPHRASE")
 
 VIEW = {
     "party": {"id": "p1", "name": "Nightfall", "share_vitals": True}, "me": "me", "my_ship_id": "AEGS_Idris_P_1",
