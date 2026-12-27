@@ -64,7 +64,7 @@ function stepView(s: GameState): KeyView {
 	const none = away("JUMP", s);
 	if (none) return none;
 	const w = s.myShip!.way;
-	if (!w) return { label: "JUMP", value: "–", sub: "press BACK TO first", tone: "off" };
+	if (!w) return { label: "JUMP", value: "–", sub: "press BACK TO", tone: "off" };
 	const count = `${w.n} / ${w.of}`;
 	if (w.kind === "there") return { label: "", value: up(w.ship), sub: "you are there", tone: "ok" };
 	if (w.kind === "tunnel") return { label: `GO THROUGH ${count}`, value: up(w.to_name), sub: "the jump point", tone: "info" };
