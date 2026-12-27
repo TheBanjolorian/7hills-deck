@@ -186,9 +186,9 @@ export const SHIP_STATUS: StatusItem[] = [
 			const cur = shipPick.current(s.myShip!);
 			if (!cur) return { label: "NEXT SHIP", value: "–", sub: "none marked", tone: "off" };
 			const i = list.findIndex((m) => m.id === cur.id);
-			const label = list.length > 1 ? `SHIP ${i < 0 ? "–" : i + 1} / ${list.length}` : "SHIP";
-			// The time first: a long place is cut, and two of one model can stand at the same place.
-			return { label, value: up(cur.name), sub: cur.gone ? "probably gone" : [clock(cur.at), cur.place].filter(Boolean).join(" "), tone: cur.gone || list.length < 2 ? "off" : "info" };
+			// When it was left goes with the number: two of one model can stand at the same place.
+			const label = [list.length > 1 ? `SHIP ${i < 0 ? "–" : i + 1}/${list.length}` : "SHIP", clock(cur.at)].filter(Boolean).join(" · ");
+			return { label, value: up(cur.name), sub: cur.gone ? "probably gone" : cur.place, tone: cur.gone || list.length < 2 ? "off" : "info" };
 		},
 		press: (s) => (s.myShip ? shipPick.next(s.myShip) : undefined),
 	},

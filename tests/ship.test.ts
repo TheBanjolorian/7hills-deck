@@ -56,13 +56,13 @@ test("NEXT SHIP picks which one BACK TO goes to", () => {
 	const s = state(mine({ ships: [mark, arrow, twin, lost] }));
 	const now = () => [key("ship.next", s).label, key("ship.next", s).value, key("ship.next", s).sub, key("ship.back", s).value];
 	const press = () => byId(STATUS, "ship.next")!.press!(s);
-	assert.deepEqual(now(), ["SHIP 1 / 3", "CARRACK", `${at(mark.at)} HDMS-Pinewood`, "CARRACK"]);
+	assert.deepEqual(now(), [`SHIP 1/3 · ${at(mark.at)}`, "CARRACK", "HDMS-Pinewood", "CARRACK"]);
 	press();
-	assert.deepEqual([...now(), asks("ship.back", s)], ["SHIP 2 / 3", "ARROW", `${at(arrow.at)} Daymar`, "ARROW", { do: "back", id: "a1" }]);
+	assert.deepEqual([...now(), asks("ship.back", s)], [`SHIP 2/3 · ${at(arrow.at)}`, "ARROW", "Daymar", "ARROW", { do: "back", id: "a1" }]);
 	press();
-	assert.deepEqual([...now(), asks("ship.back", s)], ["SHIP 3 / 3", "CARRACK", `${at(twin.at)} Yela`, "CARRACK", { do: "back", id: "m2" }]);
+	assert.deepEqual([...now(), asks("ship.back", s)], [`SHIP 3/3 · ${at(twin.at)}`, "CARRACK", "Yela", "CARRACK", { do: "back", id: "m2" }]);
 	press(); // past the one that seems gone, and around
-	assert.equal(now()[0], "SHIP 1 / 3");
+	assert.equal(now()[0], `SHIP 1/3 · ${at(mark.at)}`);
 
 	// On a way: a pick changes nothing until BACK TO is pressed.
 	s.myShip = { ...s.myShip!, way: way() };
@@ -80,7 +80,7 @@ test("NEXT SHIP picks which one BACK TO goes to", () => {
 	s.myShip = { ...s.myShip!, way: way({ mark_id: "theirs", ship: "Idris", owner: "KillRedBeard" }) };
 	assert.deepEqual([key("ship.back", s).value, asks("ship.back", s)], ["IDRIS", { do: "stop" }]);
 
-	assert.deepEqual([key("ship.next", state(mine({ ships: [] }))).sub, key("ship.next", state(mine())).label], ["none marked", "SHIP"]);
+	assert.deepEqual([key("ship.next", state(mine({ ships: [] }))).sub, key("ship.next", state(mine())).label], ["none marked", `SHIP · ${at(mark.at)}`]);
 	assert.equal(key("ship.next", state(mine({ ships: [lost] }))).sub, "probably gone");
 	assert.equal(shipPick.current(mine({ ships: [] })), null);
 });
