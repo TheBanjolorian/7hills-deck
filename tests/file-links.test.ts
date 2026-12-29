@@ -5,19 +5,17 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-// No download links to packed or executable files outside GitHub (from 28 December 2026). GitHub asked
-// us to take such a link out of 7hills-link, so the build stops when a tracked file here links to a zip,
-// an exe, an installer, a Stream Deck plugin or an iCUE widget on any other host. An iCUE widget is stopped
-// on GitHub too. Release notes written by hand, pull requests, comments and the repository's description are
-// not files here, so the same rule has to be kept there by people. The same test as in 7hills-link
-// (tests/test_file_links.py).
+// No download links to packed or executable files (from 28 December 2026). GitHub asked us to take such links
+// out of 7hills-link, those to our own releases included, so the build stops when a tracked file here links
+// straight to a zip, an exe, an installer, a Stream Deck plugin or an iCUE widget, on any host. Link to a page
+// instead: https://www.7hills.space/7hills-link, or the release's own page. Release notes written by hand, pull
+// requests, comments and the repository's description are not files here, so the same rule has to be kept there
+// by people. The same test as in 7hills-link (tests/test_file_links.py).
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const PACKED =
 	/\.(zip|7z|rar|tar|gz|tgz|bz2|xz|exe|msi|msix|appx|dmg|pkg|iso|jar|apk|scr|icuewidget|streamdeckplugin|streamdeckprofile)(?![\w-])/i;
 const URLS = /https?:\/\/[^\s"'`<>\\]+/gi;
-
-const onGitHub = (host: string) => host === "github.com" || host.endsWith(".github.com") || host.endsWith(".githubusercontent.com");
 
 /** What is wrong with this address in this file, or null. */
 function whyNot(url: string, file = ""): string | null {
@@ -31,15 +29,13 @@ function whyNot(url: string, file = ""): string | null {
 	} catch {
 		// Not a whole address, such as one with ${…} in it: its text is looked at as it stands.
 	}
-	const found = PACKED.exec(rest);
-	if (!found) return null;
+	if (!PACKED.test(rest)) return null;
 	// npm writes where each package came from in its lock file.
 	if (file === "package-lock.json" && host === "registry.npmjs.org") return null;
-	if (found[1].toLowerCase() === "icuewidget") return "links to the iCUE widget file; link to https://www.7hills.space/apps instead";
-	return onGitHub(host) ? null : "links to a packed or executable file outside GitHub";
+	return "links straight to a packed or executable file";
 }
 
-test("no tracked file links to a packed or executable file outside GitHub", () => {
+test("no tracked file links straight to a packed or executable file", () => {
 	const files = execFileSync("git", ["ls-files", "-z"], { cwd: ROOT, encoding: "utf8" }).split("\0").filter((f) => f && existsSync(join(ROOT, f)));
 	assert.ok(files.length > 30, "git listed too few files, so nothing was checked");
 	const bad: string[] = [];
@@ -58,6 +54,7 @@ test("no tracked file links to a packed or executable file outside GitHub", () =
 
 test("the rule itself", () => {
 	// Put together here, so that this file does not hold the links it stops.
+	const OURS = "TheBanjolorian/7hills-deck/releases";
 	const cases: [host: string, path: string, ok: boolean][] = [
 		["www.7hills.space", "/files/plugin.zip", false],
 		["www.7hills.space", "/files/7HillsLink.EXE", false],
@@ -67,9 +64,9 @@ test("the rule itself", () => {
 		["github.com.evil.com", "/7HillsLink.exe", false],
 		["notgithub.com", "/7HillsLink.exe", false],
 		["registry.npmjs.org", "/ws/-/ws-8.0.0.tgz", false],
-		["github.com", "/TheBanjolorian/7hills-link/releases/latest/download/7HillsLink.icuewidget", false],
-		["github.com", "/TheBanjolorian/7hills-link/releases/latest/download/7HillsLink.exe", true],
-		["github.com", "/TheBanjolorian/7hills-deck/releases/latest/download/space.7hills.deck.streamDeckPlugin", true],
+		["github.com", "/" + OURS + "/latest/download/" + "space.7hills.deck.streamDeckPlugin", false],
+		["github.com", "/" + OURS + "/latest", true],
+		["github.com", "/" + OURS + "/tag/v0.8.0", true],
 		["evil.example", "/7HillsLink.exe", false],
 		["www.7hills.space", "/apps", true],
 	];
