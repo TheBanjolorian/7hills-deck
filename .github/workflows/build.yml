@@ -31,9 +31,29 @@ jobs:
         with:
           name: 7hills-deck-${{ steps.v.outputs.version }}
           path: dist/space.7hills.deck.streamDeckPlugin
-      # Every push to main publishes (or refreshes) the release for the version in manifest.json.
-      - name: Release
+      # A version that is out is never built over: the profiles get new ids in every build, so its files would
+      # change under members' feet. A release that stopped halfway, without all its files, is made again.
+      - name: Is this version out already?
+        id: out
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: v${{ steps.v.outputs.version }}
+        run: |
+          # Not found is the answer "no". Any other trouble stops here, before something is written over.
+          if ! names=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" --jq '.assets[].name' 2> why.txt); then
+            grep -q 'HTTP 404' why.txt || { cat why.txt; exit 1; }
+            names=""
+          fi
+          published=true
+          for file in space.7hills.deck.streamDeckPlugin 7Hills.XL.32.keys.streamDeckProfile 7Hills.15.keys.streamDeckProfile; do
+            grep -qxF "$file" <<< "$names" || published=false
+          done
+          echo "published=$published" >> "$GITHUB_OUTPUT"
+          if [ "$published" = true ]; then echo "::notice::$TAG is out already, so nothing was published. A new release needs a new version in manifest.json."; fi
+      # A push to main with a new version in manifest.json publishes its release.
+      - name: Release
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.out.outputs.published != 'true'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ steps.v.outputs.version }}
@@ -49,4 +69,4 @@ jobs:
             Profiles: Stream Deck offers 7Hills XL 32 keys (Stream Deck XL, nine pages) and 7Hills 15 keys (15-key Stream Deck, five pages) when the plugin is installed; or double-click `7Hills.XL.32.keys.streamDeckProfile` / `7Hills.15.keys.streamDeckProfile`.
 
             Voice keys need 7Hills Link 0.18.0 or later.
-            Download: https://github.com/TheBanjolorian/7hills-deck/releases/latest/download/space.7hills.deck.streamDeckPlugin
+            The files are under Assets below. About 7Hills Link: https://www.7hills.space/7hills-link
