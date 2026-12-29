@@ -5,8 +5,8 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-// No download links to packed or executable files outside GitHub (from 28 December 2026). GitHub closed
-// the account over such a link in 7hills-link, so the build stops when a tracked file here links to a zip,
+// No download links to packed or executable files outside GitHub (from 28 December 2026). GitHub asked
+// us to take such a link out of 7hills-link, so the build stops when a tracked file here links to a zip,
 // an exe, an installer, a Stream Deck plugin or an iCUE widget on any other host. An iCUE widget is stopped
 // on GitHub too. Release notes written by hand, pull requests, comments and the repository's description are
 // not files here, so the same rule has to be kept there by people. The same test as in 7hills-link
@@ -18,8 +18,6 @@ const PACKED =
 const URLS = /https?:\/\/[^\s"'`<>\\]+/gi;
 
 const onGitHub = (host: string) => host === "github.com" || host.endsWith(".github.com") || host.endsWith(".githubusercontent.com");
-/** Names that nobody can own (RFC 2606), and this PC. */
-const madeUp = (host: string) => /\.(example|invalid|test)$/.test(host) || host === "localhost" || host === "127.0.0.1";
 
 /** What is wrong with this address in this file, or null. */
 function whyNot(url: string, file = ""): string | null {
@@ -34,7 +32,7 @@ function whyNot(url: string, file = ""): string | null {
 		// Not a whole address, such as one with ${…} in it: its text is looked at as it stands.
 	}
 	const found = PACKED.exec(rest);
-	if (!found || madeUp(host)) return null;
+	if (!found) return null;
 	// npm writes where each package came from in its lock file.
 	if (file === "package-lock.json" && host === "registry.npmjs.org") return null;
 	if (found[1].toLowerCase() === "icuewidget") return "links to the iCUE widget file; link to https://www.7hills.space/apps instead";
@@ -72,7 +70,7 @@ test("the rule itself", () => {
 		["github.com", "/TheBanjolorian/7hills-link/releases/latest/download/7HillsLink.icuewidget", false],
 		["github.com", "/TheBanjolorian/7hills-link/releases/latest/download/7HillsLink.exe", true],
 		["github.com", "/TheBanjolorian/7hills-deck/releases/latest/download/space.7hills.deck.streamDeckPlugin", true],
-		["evil.example", "/7HillsLink.exe", true],
+		["evil.example", "/7HillsLink.exe", false],
 		["www.7hills.space", "/apps", true],
 	];
 	for (const [host, path, ok] of cases) assert.equal(whyNot("https://" + host + path) === null, ok, host + path);
